@@ -25,3 +25,7 @@ navigation; authority travels in grants, and a project that keeps spec and
 code in one repository is reviewed identically.
 
 Topic: `xf-project-openxfoundry`.
+
+## Managed attempts
+
+Read the [feature](specs/001-managed-attempts/spec.md) and [verification guide](specs/001-managed-attempts/quickstart.md).
