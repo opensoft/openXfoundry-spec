@@ -5,8 +5,9 @@
 - [ ] 1.3 Replace every link to the shared draft's branch with an exact revision before this draft merges. Verify that each link opens.
 - [ ] 1.4 Confirm with the openBot, safeBot and dangerBot owners that they follow the runtime rules here by revision. Verify that openBot does not include this repository.
 - [ ] 1.5 Record the state of each [dependency](design.md#dependencies-on-other-decisions) as accepted, changed or refused.
-- [ ] 1.6 Write the escape tests for the [isolation levels](design.md#8-prove-isolation-and-reuse-sandboxes) and submit them to the Foundry owner for approval. Start with level 1, which the first workstation needs.
+- [x] 1.6 Write the [escape tests for level 1](escape-tests-level-1.md), which the first workstation needs, and submit them to the Foundry owner for approval.
 - [ ] 1.7 Record the owner's decision on the exact revision of both drafts.
+- [ ] 1.8 Write the escape tests for [levels 2 and 3](design.md#8-prove-isolation-and-reuse-sandboxes) and submit them to the Foundry owner for approval.
 
 ## 2. Specify the Foundry's own records and contracts
 
@@ -38,6 +39,7 @@
 - [ ] 3.10 Exercise multiple approved instances under one attempt. Verify unique instance records, one shared budget and no extra permit. Reject an unapproved third configuration and a mismatch detected at startup.
 - [ ] 3.11 Present two hosts claiming Atlas with A disconnected. Verify no new permit, redemption, input release or premature capacity return. Resolve A, move to B and verify fresh permissions. Reject a second Atlas instance as independent reviewer.
 - [ ] 3.12 Refuse a check-out and let one go unanswered. Require zero permits and one release of the reservation.
+- [ ] 3.13 Build the [level 1 tests](escape-tests-level-1.md) as approved, each with its deliberate opening. Ask the owner before the first run on any machine.
 
 ## 4. Hand off without enabling live work
 

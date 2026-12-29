@@ -358,6 +358,10 @@ any of them, or expired evidence, SHALL remove the level until the tests pass ag
 omniManager SHALL run the escape tests on its node as a test attempt, and omniGate SHALL
 judge the results.
 
+At level 1, a node SHALL NOT pass while a security update for its operating system or
+isolation software is waiting. omniManager SHALL look for such updates every day. When one
+has waited for 7 days, the node SHALL lose level 1 until it is updated and passes again.
+
 The tests for every level SHALL treat the code in the sandbox as hostile. They SHALL try
 to reach the host, another sandbox and the agent runtime.
 
@@ -370,6 +374,11 @@ WSL. The escape tests SHALL show that one account's WSL cannot reach another's.
 
 - **WHEN** an update changes a node's WSL version after its escape tests passed
 - **THEN** the node receives no new level 2 job until the tests pass again
+
+#### Scenario: A security update waits too long
+
+- **WHEN** a security update for a node's container software has waited for 7 days since omniManager found it
+- **THEN** the node receives no new level 1 job until it is updated and passes the tests again
 
 ### Requirement: Sandbox records and snapshots
 

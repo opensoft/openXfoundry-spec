@@ -356,6 +356,9 @@ them, or an expired result, removes the level until the tests pass again. omniMa
 the tests on its node and omniGate judges the results. The owner approves the tests. A
 passed result counts for 30 days if nothing changes.
 
+The [level 1 tests](escape-tests-level-1.md) are approved. At level 1 a waiting security
+update also blocks a pass, and after 7 days it removes the level.
+
 **What WSL does not separate.** Linux systems in WSL 2
 [share one virtual machine and kernel](https://learn.microsoft.com/windows/wsl/about).
 An administrator inside WSL can open any Windows file that
@@ -504,5 +507,8 @@ The owner settled these on December 28, 2026 (Pacific time). The
 | Which rules belong here? | Eight that only the Foundry itself carries out, and the working half of six that are split |
 | Where does the rule on openBot and the agent runtime go? | Here, as a whole. openBot follows this specification. |
 | When do the rules move? | Before either draft is ratified |
+| What must a machine pass for level 1? | The approved [list of 32 tests](escape-tests-level-1.md), with no unclear answer |
+| What if a security update is waiting? | No pass at level 1. After 7 days the machine loses the level. |
 
-No question about these rules is open. The escape tests still have to be written and approved.
+No question about these rules is open. The level 1 test programs still have to be built. The
+tests for levels 2 and 3 still have to be written and approved.
