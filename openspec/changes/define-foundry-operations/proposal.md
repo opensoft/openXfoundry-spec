@@ -27,7 +27,8 @@ runtime is selected.
 - **Prove isolation.** Each machine passes escape tests with its exact software versions.
 - **Reuse sandboxes safely.** Snapshots are rebuilt without an agent, checked and kept within
   their own scope.
-- **Empty and check a machine under repair.** Approval of the repair stays a shared rule.
+- **Empty a machine before its diagnosis, and check it after a repair.** Approval of the repair
+  stays a shared rule.
 - **Recover without a second start,** even when omniGate or a machine loses its records.
 - **Replace a launcher or a runtime** with work in flight, one at a time, and go back safely.
 

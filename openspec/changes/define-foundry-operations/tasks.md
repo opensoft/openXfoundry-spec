@@ -18,12 +18,12 @@
 - [ ] 2.5 Define the operator worker view with references to existing lease, enrollment and health records. Test mismatched hosts, stale health, policy revocation, missing data and a QA-only worker presented for CI.
 - [ ] 2.6 Specify the reservation, cancellation, capacity hold and [recovery](design.md#6-recover-from-a-restored-or-lost-record) transitions, including recovery after a restore.
 - [ ] 2.7 Define the [sandbox record](design.md#build-and-reuse-a-sandbox), including capacity, expiry, snapshots and destruction. Verify that sandbox capacity is never charged twice.
-- [ ] 2.8 Define the [repair record](design.md#9-prepare-a-node-for-repair-and-check-it-afterward) and the check afterward. Verify that an open attempt blocks the repair.
+- [ ] 2.8 Define the [repair record](design.md#9-prepare-a-node-for-repair-and-check-it-afterward) and the check afterward. Verify that another open attempt blocks both the diagnosis and the repair.
 - [ ] 2.9 Define the [spending balance and cost record](design.md#4-keep-the-spending-balance-and-the-costs) and the [worker profile](design.md#5-support-any-workload-through-profiles) documents. Verify that a job with no agent uses the same permit and result contract.
 - [ ] 2.10 Specify the mapping from a factory worker to the current enrollment binding. Distinguish omniManager, the omniWorker, the runtime and the action executor in every field and diagram.
 - [ ] 2.11 Specify the idle worker, one active binding, host release and reassignment checks. Verify a second simultaneous location blocks new starts and cannot make Atlas independent of himself.
-- [ ] 2.12 Define a node's evidence for each isolation level. Specify the hostile-code escape tests that omniManager runs, including attempts to reach the agent runtime.
-- [ ] 2.13 Define how omniGate requests a check-out after it chooses a node, and what happens when the factory refuses or does not answer. Verify that no permit exists without one and that a saved copy never counts.
+- [ ] 2.12 Define a node's evidence for each isolation level. Specify the hostile-code escape tests that omniManager runs, including attempts to reach the agent runtime. Record the tested setup, with its sandbox settings, openBot version and network use. Verify that a job needing any other setup waits.
+- [ ] 2.13 Define how omniGate requests a check-out after it chooses a node, what happens when the factory refuses or does not answer and how omniGate reports the end of an attempt. Verify that no permit exists without one and that a saved copy never counts.
 
 ## 3. Prove both replacements in isolation
 
@@ -38,8 +38,8 @@
 - [ ] 3.9 Restore omniGate to a time before a redemption, switch it to an older copy and rebuild a host without its journal. Require zero second starts and a held job in each case.
 - [ ] 3.10 Exercise multiple approved instances under one attempt. Verify unique instance records, one shared budget and no extra permit. Reject an unapproved third configuration and a mismatch detected at startup.
 - [ ] 3.11 Present two hosts claiming Atlas with A disconnected. Verify no new permit, redemption, input release or premature capacity return. Resolve A, move to B and verify fresh permissions. Reject a second Atlas instance as independent reviewer.
-- [ ] 3.12 Refuse a check-out and let one go unanswered. Require zero permits and one release of the reservation.
-- [ ] 3.13 Build the [level 1 tests](escape-tests-level-1.md) as approved, each with its deliberate opening. Ask the owner before the first run on any machine.
+- [ ] 3.12 Refuse a check-out, leave one unanswered and lose one answer. Require zero permits without an answer, one check-out at most and one release of the refused reservation. Lose the report of an ended attempt and require one check-in.
+- [ ] 3.13 Build the [level 1 tests](escape-tests-level-1.md) as approved, each with its deliberate opening. Record the digest of the finished programs and the owner's approval of it. Ask the owner before the first run on any machine.
 
 ## 4. Hand off without enabling live work
 

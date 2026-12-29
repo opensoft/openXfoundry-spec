@@ -45,6 +45,16 @@ replaceable part did this, changing that part would mean migrating capacity and
 history. Where a clearing operation already fixes the worker, omniGate confirms
 that worker and never substitutes another.
 
+**Signing the worker out and in.** omniGate asks the factory for the worker once it has
+chosen the node. A refusal closes the attempt. If no answer comes, the factory may still
+have signed the worker out, so omniGate keeps the attempt open and asks again. When an
+attempt closes, omniGate reports the end until the factory confirms it. Otherwise the
+worker would stay signed out and could take no other job.
+
+During a job the node works from a signed copy of the worker record with an end time.
+omniGate sends a new copy after the factory has confirmed the check-out again. When the
+copy ends, omniManager stops the work.
+
 The [table of facts and their owners](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#placement-and-evidence) is in the shared design.
 
 omniGate keeps its own attempt and reservation records. They use the Rings states:
@@ -256,6 +266,10 @@ environment and network limits must contain them. Nor may such a program control
 executor by changing its settings or access checks, or by sending it commands.
 openBot confirms this in every attempt before the first action.
 
+A **fixed command** needs no agent and may use a plain sandbox without openBot. That
+sandbox has the same limits as the action executor's environment and the same tested
+settings.
+
 This separation costs an extra environment for each attempt. Agents also lose their
 built-in tools, which may lower the quality of their work. Measure that in the first
 trial.
@@ -351,10 +365,13 @@ omniGate compares the approved rules with the facts of the job: its rights, whos
 runs, its data, its network access and its keys.
 
 **How a node earns a level.** It passes the escape tests for that level with its exact
-Windows, WSL or virtual machine, image and omniManager versions. A change to any of
-them, or an expired result, removes the level until the tests pass again. omniManager runs
-the tests on its node and omniGate judges the results. The owner approves the tests. A
-passed result counts for 30 days if nothing changes.
+Windows, WSL or virtual machine, image, openBot and omniManager versions and its exact
+sandbox settings. A change to any of them or to the tests, or an expired result, removes
+the level until the tests pass again. omniManager runs the tests on its node and omniGate
+judges the results. The owner approves the tests. A passed result counts for 30 days if
+nothing changes. It covers only the setup that was tested. The first level 1 tests cover
+containers without a network, so a job that needs an approved address waits for the network
+tests.
 
 The [level 1 tests](escape-tests-level-1.md) are approved. At level 1 a waiting security
 update also blocks a pass, and after 7 days it removes the level.
@@ -371,10 +388,11 @@ Level 2 therefore has its own rules.
   administrator there could turn them back on, so the account is the real limit.
 - Network limits are applied outside WSL, where the sandbox cannot change them.
 - The escape tests must show that one account's WSL cannot reach another's.
-- The agent runs outside that account. Linux systems in one WSL 2 virtual machine
-  [share a network and kernel](https://learn.microsoft.com/windows/wsl/about), so an
-  administrator in one could reach the other. At level 3 the agent runs outside the
-  virtual machine for the same reason.
+- The agent runs outside that account. Linux systems in one WSL 2 virtual machine [share a
+  network and kernel](https://learn.microsoft.com/windows/wsl/about), so an administrator
+  in one could reach the other. At level 3 the agent runs outside the virtual machine for
+  the same reason. With client or other protected data it gets a virtual machine of its
+  own.
 
 #### Build and reuse a sandbox
 
@@ -400,12 +418,13 @@ contents of one scope never enter a snapshot used by another.
 
 ### 9. Prepare a node for repair and check it afterward
 
-The shared design says [who reviews and approves a repair](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#9-treat-node-maintenance-as-a-separate-rare-job-type).
-Once it is approved, these steps follow.
+The shared design says [who reviews and approves a
+repair](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#9-treat-node-maintenance-as-a-separate-rare-job-type).
+The node is emptied before the diagnosis. The other steps follow once a repair is approved.
 
-1. **Empty the node.** omniGate stops placement there and waits until no attempt
-   is open. omniManager removes or seals other work's data, sandboxes and
-   credentials.
+1. **Empty the node.** omniGate stops placement there and waits until no other attempt is
+   open. omniManager removes or seals other work's data, sandboxes and credentials. If the
+   diagnosis leads to no repair, the node can return to work when it ends.
 2. **Confirm recovery.** Record a tested restore point or a confirmed way to
    rebuild the node.
 3. **Repair.** omniManager redeems the permit and grants temporary rights.
@@ -424,7 +443,7 @@ This draft changes none of these. Each belongs to its own owner and record.
 | Decision or contract | What this design needs |
 | --- | --- |
 | [Shared Foundry rules](https://github.com/opensoft/openXfactory/pull/1404) | The rules this design carries out. The owner reviews the two drafts together. Link an exact revision before this draft merges, and select a released version before any live work. |
-| [Worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/proposal.md) | Worker IDs, qualifications and live check-outs that omniGate can read before placement and at redemption |
+| [Worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/proposal.md) | Worker IDs, qualifications and live check-outs that omniGate can read before placement and at redemption. A repeated request or report changes nothing. |
 | [Model key draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/add-broker-held-model-credential/proposal.md) | Permission for a key broker to hold the model key. openBot cannot be used before then. |
 | [openBot](https://github.com/opensoft/openBot) | A pinned release with a tested action gate, key broker and sandbox. openBot follows the runtime rules here and refers to them by revision. It does not include this repository, so the two never depend on each other in a loop. |
 | Connect design | Move participation, capacity and reservations from the Omnigent control plane to omniGate |
@@ -437,6 +456,7 @@ This draft changes none of these. Each belongs to its own owner and record.
 | omniGate becomes a point of failure | No new starts. Bound any ongoing work by revocation, authority checks and the offline limit. Hold uncertain attempts. |
 | A restored omniGate database has forgotten a start | Start frozen, raise the recovery number and compare records before reopening. Restarting takes longer. |
 | A sandbox lasts longer than its job and wastes capacity | Require an owner, limit and expiry. Show unproven cleanup to operators. |
+| The factory's worker record is down and attempts wait for a check-out | Their capacity stays reserved. An operator can see them and cancel. |
 | Dropping a product's server also drops its safety checks | Require the action gate before the worker qualifies. openBot must maintain the gate as its sources change. |
 | Provider usage reports are late or missing | Set aside the most each call can cost, charge unknown calls in full and mark estimates. A provider-side limit is still needed. |
 | A runtime cannot honor every overlay | Qualify it per worker class and refuse the rest. |
@@ -468,10 +488,13 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | One worker, three tool choices | Separate qualified Claude Code, Codex and fixed-command attempts leave one history. An expired qualification prevents placement. |
 | Instance accounting | Two instances share one authorized attempt, one reservation and one spending limit. A third unapproved configuration cannot start. A fixed command records no instances. |
 | Two local workers called W1 | Lookups use the full binding. An ambiguous mapping, stale generation or unfinished move produces no start. |
+| The signed worker copy ends during a job | omniManager stops the work, with or without contact to omniGate. The worker stays checked out. |
 | Credential change or revoked authority | No new worker ID, no key disclosure, no action beyond the authorized attempt. |
 | omniGate restored to a time before a redemption | It starts frozen. The old permit is refused. Zero second starts. |
 | Host rebuilt without its journal | Zero starts until the host has been checked |
-| The factory refuses a check-out or does not answer | No permit and no input, even if a saved copy says the worker is free. The reservation is released once. |
+| The factory refuses a check-out | No permit and no input, even if a saved copy says the worker is free. The reservation is released once. |
+| The factory does not answer a check-out, or its answer is lost | No permit. The attempt stays open and the same request is repeated. One check-out at most. |
+| The report of an ended attempt is lost | It is repeated until the factory confirms it. The worker is checked in once. |
 | Two jobs race for the last capacity | One reservation succeeds. Recorded use stays within both limits. |
 | Cancellation races completion | One final outcome. Capacity is released once, after proof. |
 | Runtime tries to reach a service or another node | Refused by the host and recorded |
@@ -484,7 +507,9 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | The next call could pass the spending cap | The broker refuses it and the attempt reports why |
 | A second attempt follows one that spent money | It receives only what is left of the job's cap |
 | Runtime changes | Earlier cost records remain and new ones use the same fields |
-| A node's isolation evidence expires, or its WSL or image version changes | No new job at that level until the tests pass again |
+| A node's isolation evidence expires, or its WSL version, image, sandbox settings or openBot version changes | No new job at that level until the tests pass again |
+| A job needs a network and the node's tests covered none | The job waits |
+| A fixed command would start in a sandbox with untested settings | It does not start |
 | An administrator inside a WSL sandbox tries other accounts' files, omniManager or another sandbox | Blocked and recorded. Only files that Windows shares with every account can be read. |
 | A program started by the job tries the gate, key broker, host or an unlisted address | Every connection fails |
 | A program started by the job tries to control the action executor | Refused. The executor still accepts actions only from the gate. If openBot cannot confirm this first, no action runs. |

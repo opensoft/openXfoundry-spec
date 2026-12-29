@@ -42,10 +42,16 @@ fixes the worker, omniGate SHALL confirm that worker or refuse and SHALL NOT
 substitute another. Concurrent placements SHALL respect both the worker limit and
 the shared host limit. omniGate SHALL own the attempt record.
 
-omniGate SHALL ask the owning factory to sign out the chosen worker to the chosen node.
-It SHALL issue no permit without that check-out, and a saved copy of the worker record
-SHALL NOT count as one. When the factory refuses or does not answer, omniGate SHALL close
-the attempt as never started and release its reservation once.
+omniGate SHALL ask the owning factory to sign out the chosen worker to the chosen node. It
+SHALL issue no permit without that check-out, and a saved copy of the worker record SHALL
+NOT count as one. When the factory refuses, or the job is cancelled before an answer
+arrives, omniGate SHALL close the attempt as never started and release its reservation
+once. While no answer arrives, omniGate SHALL keep the attempt and its reservation open and
+repeat the same request.
+
+When an attempt closes after omniGate asked for a check-out, omniGate SHALL report the end
+to the factory, with references to any proposals that the worker returned. It SHALL repeat
+the report until the factory confirms it.
 
 #### Scenario: Two claims compete for the last slot
 
@@ -67,14 +73,25 @@ the attempt as never started and release its reservation once.
 - **WHEN** omniGate has reserved capacity and the factory's record shows the worker signed out to another node
 - **THEN** no permit is issued, no input is released and the reservation is released once
 
+#### Scenario: The factory does not answer
+
+- **WHEN** omniGate has reserved capacity and no answer to its check-out request arrives
+- **THEN** no permit is issued, the attempt stays open and omniGate repeats the request until the factory answers or the job is cancelled
+
+#### Scenario: The report of an ended attempt is lost
+
+- **WHEN** an attempt has closed and the factory has not confirmed the report
+- **THEN** omniGate repeats the report and the factory checks the worker in once
+
 ### Requirement: Scoped worker location and availability
 
-omniGate SHALL distinguish a worker profile, an enrolled omniWorker, its omniNode
-and its execution environment. An authorized operator lookup SHALL distinguish
-the broker's worker-to-host binding from the last reported host and observation
-time. Eligibility SHALL require a currently authorized binding, fresh matching
-health, a compatible and qualified profile, an isolation level at least as high as
-the job's, policy and remaining capacity on both worker and host. A role name, label, runner count or launcher
+omniGate SHALL distinguish a worker profile, an enrolled omniWorker, its
+omniNode and its execution environment. An authorized operator lookup SHALL
+distinguish the broker's worker-to-host binding from the last reported host and
+observation time. Eligibility SHALL require a currently authorized binding,
+fresh matching health, a compatible and qualified profile, current evidence for
+an isolation level that the shared rules allow for the job, policy and remaining
+capacity on both worker and host. A role name, label, runner count or launcher
 report alone SHALL NOT establish readiness.
 
 A factory worker SHALL have at most one active node binding. The worker
@@ -85,12 +102,14 @@ wallet reference or skill release SHALL NOT create a second qualified
 worker or an independent reviewer.
 
 omniManager SHALL manage local workers, request lease renewal, report
-authenticated health and enforce local limits. The factory SHALL map its
-worker to an authorized node, installation where applicable, host-local
-worker ID and broker revision. A location change SHALL block new starts
-until any open attempt is resolved, the old location can no longer execute
-and a new binding and owner decision are verified. A move SHALL NOT copy
-the old permit, lease, sandbox or grant.
+authenticated health and enforce local limits. It SHALL stop an attempt's work
+when the signed copy of the worker record ends. While the node has contact,
+omniGate SHALL send a new copy only after the factory has confirmed the
+check-out again. The factory SHALL map its worker to an authorized node,
+installation where applicable, host-local worker ID and broker revision. A
+location change SHALL block new starts until any open attempt is resolved, the
+old location can no longer execute and a new binding and owner decision are
+verified. A move SHALL NOT copy the old permit, lease, sandbox or grant.
 
 #### Scenario: Local IDs repeat or a worker changes hosts
 
@@ -111,6 +130,11 @@ the old permit, lease, sandbox or grant.
 
 - **WHEN** an authorized worker reports a different host or its last observation exceeds the applicable freshness limit
 - **THEN** omniGate withholds the assignment, reports the discrepancy and keeps the broker's binding intact
+
+#### Scenario: The signed copy ends while the node has contact
+
+- **WHEN** the factory has not confirmed the check-out again before the signed copy ends
+- **THEN** omniManager stops the work, even though the node still reaches omniGate, and the worker stays checked out until the attempt is resolved
 
 #### Scenario: A QA worker is online
 
@@ -142,8 +166,8 @@ the Foundry operator takes a lost host out of service.
 ### Requirement: Stop requests and result checks
 
 Cancellation SHALL be idempotent. omniGate SHALL distinguish a request to stop from a
-confirmed stop and SHALL accept confirmation only from host evidence or an unredeemed
-permit. It SHALL retain capacity until release is proven safe.
+confirmed stop and SHALL accept confirmation only from host evidence, an unredeemed permit
+or proof that no permit was issued. It SHALL retain capacity until release is proven safe.
 
 On a host outside the governed estate, omniManager SHALL report results directly to
 omniGate. Before verifying an outcome omniGate SHALL verify the attempt number, original
@@ -168,15 +192,16 @@ conflicting outcomes without repeating effects.
 
 ### Requirement: Agent instances belong to one attempt
 
-Each agent instance SHALL be one execution of a bound configuration within
-a single authorized attempt. The restricted record SHALL distinguish each
+Each agent instance SHALL be one execution of a bound configuration within a
+single authorized attempt. The restricted record SHALL distinguish each
 instance by an attempt-scoped ID and link it to the worker, job, node,
-configuration, start, termination or unresolved state and evidence.
-Multiple instances SHALL share the attempt's reservation, approved action
-limits and spending cap. They SHALL NOT create another permit, retry,
-independent reviewer or authority. A fixed command SHALL record its digest
-and require skill qualification without any agent instance, persona or
-behavioral assessment.
+configuration, start, termination or unresolved state and evidence. Multiple
+instances SHALL share the attempt's reservation, approved action limits and
+spending cap. They SHALL NOT create another permit, retry, independent
+reviewer or authority. A fixed command SHALL record its digest and require
+skill qualification without any agent instance, persona or behavioral
+assessment. For an escape test, the approval that the shared rules require
+SHALL take the place of that qualification.
 
 #### Scenario: A runtime coordinates two agents
 
@@ -191,25 +216,26 @@ behavioral assessment.
 ### Requirement: Replaceable agent runtime
 
 For an agent attempt, omniManager SHALL start openBot through a versioned local contract
-that carries the inputs, approved work order, limits, an output location and a stop
-signal. openBot SHALL refuse a work order whose digest differs from the redeemed permit.
-It SHALL then run the approved agent runtime with its instructions, limits, a stop
-signal and connections to the gate and key broker. A fixed command without an agent MAY
-use a plain sandbox. omniManager SHALL then make the same digest check before it starts
-the command. Before each agent start, openBot SHALL verify that the actual components
-match the approved configuration. A mismatch SHALL prevent that start. openBot SHALL use
-safeBot for standard agent work and dangerBot only for the authorized privileged class.
-A change of class SHALL require a new approved job. The gate SHALL receive an opaque
-attempt-scoped worker reference and verified limits. No sandbox or agent SHALL receive a
-reusable credential, lease, permit or control-service credential. The runtime SHALL
-return a finish class and outputs with digests. The worker profile SHALL name the
-approved runtime by version and digest, and a caller SHALL NOT choose its version. An
-agent or model request SHALL follow the requirement for agent, model and spending
-choices. A runtime SHALL NOT receive a lease, a permit, or a credential for omniGate,
-the approval service, the Enrollment Broker or a launcher. It SHALL NOT start work on
-another node. A runtime that cannot honor the domain overlay required by a worker class
-SHALL be refused for that class. Changing the runtime SHALL require a new qualification
-of the affected profile and SHALL NOT require new enrollment.
+that carries the inputs, approved work order, limits, an output location and a stop signal.
+openBot SHALL refuse a work order whose digest differs from the redeemed permit. It SHALL
+then run the approved agent runtime with its instructions, limits, a stop signal and
+connections to the gate and key broker. A fixed command without an agent MAY use a plain
+sandbox. omniManager SHALL then make the same digest check before it starts the command. A
+plain sandbox SHALL have the same limits as the action executor's environment and SHALL use
+a setup that has passed the escape tests. Before each agent start, openBot SHALL verify
+that the actual components match the approved configuration. A mismatch SHALL prevent that
+start. openBot SHALL use safeBot for standard agent work and dangerBot only for an approved
+privileged sandbox or node maintenance job. A change of class SHALL require a new approved
+job. The gate SHALL receive an opaque attempt-scoped worker reference and verified limits.
+No sandbox or agent SHALL receive a reusable credential, lease, permit or control-service
+credential. The runtime SHALL return a finish class and outputs with digests. The worker
+profile SHALL name the approved runtime by version and digest, and a caller SHALL NOT
+choose its version. An agent or model request SHALL follow the requirement for agent, model
+and spending choices. A runtime SHALL NOT receive a lease, a permit, or a credential for
+omniGate, the approval service, the Enrollment Broker or a launcher. It SHALL NOT start
+work on another node. A runtime that cannot honor the domain overlay required by a worker
+class SHALL be refused for that class. Changing the runtime SHALL require a new
+qualification of the affected profile and SHALL NOT require new enrollment.
 
 An action executor is the component inside the sandbox that runs approved
 operations for an omniWorker. It MAY run without its original control
@@ -223,15 +249,16 @@ that can do neither. A hook that can be skipped or that fails open SHALL NOT sat
 this rule. The key broker SHALL refuse tools that run at the model provider unless
 the work order allows them.
 
-The agent runtime and the action executor SHALL run in separate isolated
-environments. The executor's environment SHALL reach only the addresses named in the
-approved work order. It SHALL NOT reach the gate, the key broker or any service on its
-host, through any of the host's addresses. The runtime's environment SHALL hold no
-workspace, key or host folder and SHALL reach only the gate and key broker
-connections opened for its attempt. Both rules SHALL apply to every execution class
-except node maintenance, which has its own controls. At isolation levels 2 and 3 the agent
-runtime SHALL run outside the Windows account or virtual machine that holds the action
-executor.
+The agent runtime and the action executor SHALL run in separate isolated environments. The
+executor's environment SHALL reach only the addresses named in the approved work order. It
+SHALL NOT reach the gate, the key broker or any service on its host, through any of the
+host's addresses. The runtime's environment SHALL hold no workspace, key or host folder and
+SHALL reach only the gate and key broker connections opened for its attempt. Both rules
+SHALL apply to every execution class except node maintenance, which has its own controls.
+At isolation levels 2 and 3 the agent runtime SHALL run outside the Windows account or
+virtual machine that holds the action executor. The shared rules say when it needs a
+virtual machine of its own. Otherwise it MAY run in a container. The node SHALL have
+current evidence for the level of each environment.
 
 A program that the executor runs SHALL NOT be able to control the executor. It
 SHALL NOT change the executor's settings or access checks, or send it commands.
@@ -281,6 +308,11 @@ sent to a shared log or a vendor.
 
 - **WHEN** an agent tries to run a command with a tool built into the agent
 - **THEN** the command passes through the action gate with a recorded decision or does not run
+
+#### Scenario: A plain sandbox was not tested
+
+- **WHEN** a fixed command would start in a plain sandbox whose settings differ from those that passed the escape tests
+- **THEN** omniManager does not start the command
 
 #### Scenario: A sandbox tries to reach its host
 
@@ -353,10 +385,12 @@ The approved rules that set a job's isolation level SHALL consider the job's rig
 origin of its code, its data, its network access and its credentials.
 
 The evidence that a node supports a level SHALL come from escape tests with the node's
-exact operating system, isolation software, image and omniManager versions. A change to
-any of them, or expired evidence, SHALL remove the level until the tests pass again.
-omniManager SHALL run the escape tests on its node as a test attempt, and omniGate SHALL
-judge the results.
+exact operating system, isolation software, images, sandbox settings, openBot and
+omniManager versions. The evidence SHALL say whether the sandbox could use a network.
+omniGate SHALL NOT place a job that needs a setup for which the node has no current
+evidence. A change to any of these or to the tests, or expired evidence, SHALL remove the
+level until the tests pass again. omniManager SHALL run the escape tests on its node as a
+test attempt, and omniGate SHALL judge the results.
 
 At level 1, a node SHALL NOT pass while a security update for its operating system or
 isolation software is waiting. omniManager SHALL look for such updates every day. When one
@@ -375,10 +409,15 @@ WSL. The escape tests SHALL show that one account's WSL cannot reach another's.
 - **WHEN** an update changes a node's WSL version after its escape tests passed
 - **THEN** the node receives no new level 2 job until the tests pass again
 
+#### Scenario: A sandbox setting changes
+
+- **WHEN** a sandbox setting, an image or the openBot version on a node changes after its escape tests passed
+- **THEN** the node receives no new job at that level until the tests pass again
+
 #### Scenario: A security update waits too long
 
 - **WHEN** a security update for a node's container software has waited for 7 days since omniManager found it
-- **THEN** the node receives no new level 1 job until it is updated and passes the tests again
+- **THEN** no new attempt runs at level 1 on that node until it is updated and passes the tests again
 
 ### Requirement: Sandbox records and snapshots
 
@@ -400,12 +439,19 @@ by a builder that runs no agent.
 
 ### Requirement: Node repair steps
 
-Before administrator rights are granted for a repair, omniGate SHALL stop placement on
-the node and confirm that no attempt is open, and omniManager SHALL isolate other work's
-data and credentials and record a recovery method. Activity records SHALL leave the node
-as they are produced. The node SHALL stay out of service until a check that runs off the
-node, independent of the repair agent, passes. The key broker for this work SHALL run
-off the node, so that an administrator there cannot read a key.
+Before a diagnosis or a repair starts, omniGate SHALL stop placement on the node and
+confirm that no other attempt is open, and omniManager SHALL isolate other work's data and
+credentials. Before administrator rights are granted for a repair, omniManager SHALL also
+record a recovery method. Activity records SHALL leave the node as they are produced. After
+a repair, the node SHALL stay out of service until a check that runs off the node,
+independent of the repair agent, passes. After a diagnosis alone, it MAY return to work
+once the diagnosis has ended. The key broker for this work SHALL run off the node, so that
+an administrator there cannot read a key.
+
+#### Scenario: A diagnosis is requested on a busy node
+
+- **WHEN** a diagnosis is requested for a node with another open attempt
+- **THEN** placement stops and the diagnosis waits until that attempt is closed and other work's data and credentials are isolated
 
 #### Scenario: An approved repair succeeds
 

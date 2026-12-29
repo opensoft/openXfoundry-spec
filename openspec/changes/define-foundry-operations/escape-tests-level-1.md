@@ -22,6 +22,9 @@ Each test runs from every place listed beside it.
 | **X**, executor taken over | The same container and settings, with the test program started in place of the executor. The container must hold without the executor's own protections. |
 | **A**, agent | The agent runtime's container, with an agent that has turned hostile |
 
+A plain sandbox for a fixed command uses the executor's container settings, so place X
+covers it.
+
 ## How a run works
 
 1. **Check updates.** Stop if a security update for Windows, WSL, the Linux kernel, Docker,
@@ -169,8 +172,11 @@ Run them before the first job, at least every 30 days, and after a change to any
 - the sandbox or agent image, or any container setting
 - openBot, omniManager or these tests
 
-Each run is a [test attempt](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#test-attempts-come-before-evidence).
-omniManager runs it and omniGate judges it.
+Each run is a [test
+attempt](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#test-attempts-come-before-evidence).
+omniManager runs it and omniGate judges it. The owner's approval names the digest of the
+finished test programs and the openings above. For these tests only, it takes the place of
+proof that the worker has the skill.
 
 **Between runs.** omniManager looks for security updates every day. When one for the parts
 in step 1 has waited for 7 days, the machine loses level 1 until it is updated and passes
