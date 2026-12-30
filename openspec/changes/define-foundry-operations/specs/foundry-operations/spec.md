@@ -2,26 +2,33 @@
 
 Say how omniGate, omniManager and openBot carry out an approved job. The shared
 `foundry-orchestration` rules in openXfactory say what callers, launchers, node owners and
-approvers can rely on, and who decides. The rules here say how the Foundry keeps those
+approvers can rely on, and who decides. The shared `worker-identity-and-learning` rules
+say which worker may be trusted with a job. The rules here say how the Foundry keeps those
 promises.
 
-**omniGate** admits jobs and keeps their records. **omniManager** runs on each machine, which
-is called an **omniNode**. **openBot** runs the agents of one job on that machine. An
-**omniWorker** is a persistent digital worker. The Foundry owner, node owner, approval
-service, permit and isolation levels mean what the shared rules say.
+**omniGate** admits jobs and keeps their records. **omniManager** runs on each machine,
+which is called an **omniNode**. **openBot** runs the agents of one job on that machine. An
+**omniWorker** is a persistent digital worker. The Foundry owner, Foundry operator, node
+owner, approval service, permit, worker copy, executor and isolation levels mean what the
+shared rules say. So do the Domain, Tenant and Subject Formen.
+
+The **agent runtime** runs the agents of one attempt. The **action gate** checks and records
+every action an agent asks for. The **key broker** uses a model key for an agent without
+revealing it. The gate and the key broker belong to openBot.
 
 ## ADDED Requirements
 
 ### Requirement: Shared rules come first
 
-The Foundry SHALL follow the shared `foundry-orchestration` rules at one exact
-openXfactory revision. When a rule here and a shared rule disagree, the shared rule
-SHALL apply. Nothing here SHALL change who approves a job, who settles a held job, a
-time limit, an isolation level or what clearing decides.
+The Foundry SHALL follow the shared `foundry-orchestration` and
+`worker-identity-and-learning` rules at one exact openXfactory revision. When a rule
+here and a shared rule disagree, the shared rule SHALL apply. Nothing here SHALL
+change who approves a job, who settles a held job, a time limit, an isolation level or
+what clearing decides.
 
-A temporary host record SHALL take the place of a lease or a broker's binding here only
-as the shared rules allow. A test attempt SHALL skip only the evidence that the shared
-rules let it skip.
+A temporary host record SHALL take the place of a lease or a broker's binding here only as
+the shared rules allow. A test attempt SHALL be excused only from what the shared rules
+waive, replace or open for it.
 
 #### Scenario: A rule here would allow more
 
@@ -35,106 +42,179 @@ rules let it skip.
 
 ### Requirement: Placement and capacity belong to omniGate
 
-omniGate SHALL choose the worker for each attempt and SHALL reserve capacity in
-the same transaction that creates the attempt. A launcher or runtime SHALL NOT
-choose, change or suggest a binding worker choice. Where a clearing operation
-fixes the worker, omniGate SHALL confirm that worker or refuse and SHALL NOT
-substitute another. Concurrent placements SHALL respect both the worker limit and
-the shared host limit. omniGate SHALL own the attempt record.
+omniGate SHALL choose the node for each attempt and SHALL reserve capacity there in the same
+transaction that creates the attempt. It SHALL NOT choose a worker, a worker copy, an executor
+or an agent. The omniManager of that node chooses them under the shared rules, and omniGate
+checks the choice. A launcher or runtime SHALL NOT choose, change or suggest any of them.
+Concurrent placements SHALL respect the host's limit and the ring's limit. omniGate SHALL own
+the attempt record.
 
-omniGate SHALL ask the owning factory to sign out the chosen worker to the chosen node. It
-SHALL issue no permit without that check-out, and a saved copy of the worker record SHALL
-NOT count as one. When the factory refuses, or the job is cancelled before an answer
-arrives, omniGate SHALL close the attempt as never started and release its reservation
-once. While no answer arrives, omniGate SHALL keep the attempt and its reservation open and
-repeat the same request.
+omniGate SHALL leave out a node that reports no suitable worker copy that is left for the job.
+It SHALL count the open attempts on that node that still have to choose. A node's report of its
+worker copies SHALL serve this step only and SHALL NOT count as permission.
 
-When an attempt closes after omniGate asked for a check-out, omniGate SHALL report the end
-to the factory, with references to any proposals that the worker returned. It SHALL repeat
-the report until the factory confirms it.
+Where a clearing operation, a review decision or a crew's record already names the worker,
+omniGate SHALL choose only a node that holds a copy of that worker. It SHALL accept no other
+worker for the attempt.
 
 #### Scenario: Two claims compete for the last slot
 
-- **WHEN** two jobs concurrently target different workers sharing the last unit of node capacity
-- **THEN** at most one reservation succeeds and the other job cannot start against that capacity
+- **WHEN** two jobs are placed at the same time and one node has room for only one of them
+- **THEN** at most one reservation succeeds there and the other job cannot start against that capacity
 
 #### Scenario: A launcher reports a different node
 
 - **WHEN** a launcher delivers or reports an attempt on a node other than the one omniGate chose
 - **THEN** the permit cannot be redeemed there, no input is released and the mismatch is recorded
 
+#### Scenario: Two jobs meet one worker copy
+
+- **WHEN** a node has room for two jobs and reports one suitable worker copy that is free, and two jobs wait for it
+- **THEN** one job is placed there and the other one waits or goes to another node
+
 #### Scenario: Clearing has already fixed the worker
 
-- **WHEN** a registered operation names one worker and that worker is unavailable
+- **WHEN** a registered operation names one worker and no copy of that worker is available
 - **THEN** the job waits or is refused and no other worker receives it
+
+#### Scenario: A reviewer has already been named
+
+- **WHEN** the Domain, Tenant and Subject Formen have named one worker to review a result and another qualified worker is free
+- **THEN** omniGate accepts only a copy of the named worker for the review, or the job waits
+
+### Requirement: An accepted choice takes one worker copy
+
+omniManager SHALL show its choice with the permit, its host proof and a one-time value. When
+the choice passes the checks in the shared rules, omniGate SHALL store it together with the
+request for the check-out. From then on that worker copy SHALL be taken, and omniGate SHALL
+refuse it for any other attempt. It SHALL be free again only when the attempt has closed, its
+capacity is released and the factory has confirmed the report of its end.
+
+A refused choice SHALL reserve nothing, and omniGate SHALL record it. omniManager MAY then offer
+another one, up to three times or fewer when the factory sets a lower number. A refusal for a
+cause outside the choice, such as a freeze, SHALL NOT count.
+
+omniGate SHALL ask the owning factory to sign out that worker copy to that node. A saved copy
+of the worker record SHALL NOT count as a check-out. While no answer arrives, omniGate SHALL
+release no input, SHALL keep the attempt and its reservation open and SHALL repeat the same
+request. omniManager SHALL then ask again with the same one-time value.
+
+When, before the permit is redeemed, the factory refuses, the job is cancelled, another required
+check fails or the permit expires, omniGate SHALL close the attempt as never started and
+release its reservation once. Where the shared rules do not accept an unredeemed permit as
+proof that no input arrived, the attempt SHALL stay open instead.
+
+When no worker copy fits or no further choice is allowed, omniManager SHALL return the permit
+unused. Its proof that nothing started SHALL show that it has closed the attempt in its journal
+and will refuse any input that still arrives. omniGate SHALL NOT place that job on that node
+again until a worker copy there has become free, the node's report of its worker copies has
+changed or the Foundry operator allows it. The same SHALL hold after the factory has refused
+the node's choice. When no other node fits, the job SHALL wait.
+
+When an attempt for which omniGate asked for a check-out has closed and its capacity is
+released, omniGate SHALL report the end to the factory, with references to any proposals
+that the worker copy returned. It SHALL repeat the report until the factory confirms it.
+
+#### Scenario: Two attempts choose one worker copy
+
+- **WHEN** two attempts receive a choice of the same worker copy at the same time
+- **THEN** omniGate accepts one, refuses the other and asks for one check-out
+
+#### Scenario: A node has used up its choices
+
+- **WHEN** omniGate has refused as many choices for one attempt as the limit allows
+- **THEN** it refuses every further choice, omniManager returns the permit unused and no input is released
+
+#### Scenario: A returned job does not go back and forth
+
+- **WHEN** a node has returned a job unused and nothing about its worker copies has changed since
+- **THEN** omniGate offers the job to another node or lets it wait, and an operator can see why
 
 #### Scenario: The factory refuses the check-out
 
-- **WHEN** omniGate has reserved capacity and the factory's record shows the worker signed out to another node
-- **THEN** no permit is issued, no input is released and the reservation is released once
+- **WHEN** omniGate has accepted a choice and the factory's record shows that worker copy signed out for another attempt
+- **THEN** no input is released, the attempt closes as never started and its reservation is released once
 
 #### Scenario: The factory does not answer
 
-- **WHEN** omniGate has reserved capacity and no answer to its check-out request arrives
-- **THEN** no permit is issued, the attempt stays open and omniGate repeats the request until the factory answers or the job is cancelled
+- **WHEN** omniGate has accepted a choice and no answer to its check-out request arrives
+- **THEN** no input is released, the attempt stays open and omniGate repeats the request until the factory answers, the job is cancelled or the permit expires
+
+#### Scenario: A check fails after the check-out
+
+- **WHEN** the factory has signed the worker copy out and the job's approval is withdrawn before the permit is redeemed
+- **THEN** no input is released, the attempt closes as never started, its reservation is released once and the factory checks that copy in
 
 #### Scenario: The report of an ended attempt is lost
 
-- **WHEN** an attempt has closed and the factory has not confirmed the report
-- **THEN** omniGate repeats the report and the factory checks the worker in once
+- **WHEN** an attempt has closed, its capacity is released and the factory has not confirmed the report
+- **THEN** omniGate repeats the report, the factory checks that worker copy in once and the copy stays taken until then
 
 ### Requirement: Scoped worker location and availability
 
-omniGate SHALL distinguish a worker profile, an enrolled omniWorker, its
-omniNode and its execution environment. An authorized operator lookup SHALL
-distinguish the broker's worker-to-host binding from the last reported host and
-observation time. Eligibility SHALL require a currently authorized binding,
-fresh matching health, a compatible and qualified profile, current evidence for
-an isolation level that the shared rules allow for the job, policy and remaining
-capacity on both worker and host. A role name, label, runner count or launcher
-report alone SHALL NOT establish readiness.
+omniGate SHALL distinguish a worker profile, an enrolled omniWorker, each of its worker copies,
+the omniNode that holds a copy and the execution environment. An authorized operator lookup
+SHALL distinguish the broker's binding of a worker copy to its host from the last reported host
+and observation time. A node SHALL be eligible for a job only with a suitable worker copy that
+has a currently authorized binding, fresh matching health, a compatible and qualified profile,
+current evidence for an isolation level that the shared rules allow for the job, a policy that
+allows the job and remaining capacity on the host and in the ring's share. Node maintenance
+needs no evidence for an isolation level. A role name, label, runner count or launcher report
+alone SHALL NOT establish readiness.
 
-A factory worker SHALL have at most one active node binding. The worker
-MAY remain idle with no binding. Concurrent claims from different hosts
-SHALL block new placement and permit redemption for that worker until
-all conflicting execution authority is resolved. A copied persona,
-wallet reference or skill release SHALL NOT create a second qualified
-worker or an independent reviewer.
+A factory worker MAY have several worker copies, on one node or on several, and MAY have none.
+Each copy SHALL have at most one active node binding and SHALL do one job at a time. When
+different hosts claim the same worker copy, omniGate SHALL accept no choice of that copy and
+SHALL redeem no permit for it until all conflicting execution authority is resolved. When two
+hosts present the same check-out and the factory's record cannot show which is genuine,
+omniGate SHALL also request a stop of the work on both. The worker's other copies SHALL stay
+usable. Neither another worker copy nor a copied persona, wallet reference or skill release
+SHALL create a second qualified worker or an independent reviewer.
 
-omniManager SHALL manage local workers, request lease renewal, report
-authenticated health and enforce local limits. It SHALL stop an attempt's work
-when the signed copy of the worker record ends. While the node has contact,
-omniGate SHALL send a new copy only after the factory has confirmed the
-check-out again. The factory SHALL map its worker to an authorized node,
-installation where applicable, host-local worker ID and broker revision. A
-location change SHALL block new starts until any open attempt is resolved, the
-old location can no longer execute and a new binding and owner decision are
-verified. A move SHALL NOT copy the old permit, lease, sandbox or grant.
+omniManager SHALL manage local workers, report which worker copies it holds and which are free,
+request lease renewal, report authenticated health and enforce local limits. It SHALL stop an
+attempt's work when the signed copy of the worker record ends. While the node has contact,
+omniGate SHALL send a new copy of that record only after the factory has confirmed the
+check-out again. The factory SHALL map each worker copy to an authorized node, installation
+where applicable, host-local worker ID and broker revision. Moving a worker copy to another
+node SHALL block new starts with it until any open attempt is resolved, the old location can no
+longer execute and a new binding and owner decision are verified. A move SHALL NOT copy the old
+permit, lease, sandbox or grant.
 
-#### Scenario: Local IDs repeat or a worker changes hosts
+#### Scenario: Local IDs repeat or a worker copy moves
 
-- **WHEN** two hosts each report local worker W1 or a reassignment leaves an old location unresolved
-- **THEN** omniGate distinguishes the full bindings and refuses placement for any worker with an ambiguous or stale mapping
+- **WHEN** two hosts each report local worker W1 or a move leaves an old location unresolved
+- **THEN** omniGate distinguishes the full bindings and refuses any worker copy with an ambiguous or stale mapping
 
-#### Scenario: Two nodes claim Atlas
+#### Scenario: Atlas has copies on two nodes
 
-- **WHEN** node A loses contact during an unresolved attempt and node B reports a binding for the same factory worker W-127
-- **THEN** neither host receives a new start or inputs, unresolved capacity stays held and both reports remain linked to one worker while the old authority and attempt are reconciled
+- **WHEN** Atlas has three copies on node A and five on node B and an operator looks him up
+- **THEN** the lookup shows one worker with eight copies, each with its own node, binding and state, and each free copy can do a job of its own
+
+#### Scenario: Two nodes claim one worker copy
+
+- **WHEN** node A loses contact during an unresolved attempt with copy 2 of Atlas and node B reports a binding for that same copy
+- **THEN** neither host receives a new start or inputs for that copy, unresolved capacity stays held, both reports remain linked to one worker while the old authority and attempt are reconciled and his other copies can take work
+
+#### Scenario: Two running nodes present one check-out
+
+- **WHEN** two nodes that both run work present the same check-out and the factory's record cannot show which is genuine
+- **THEN** omniGate requests a stop on both, neither receives a new start for that worker copy and capacity stays held until the conflict is resolved
 
 #### Scenario: Two workers share a node
 
-- **WHEN** one installation lease covers two workers and only one has the requested profile and sufficient capacity
-- **THEN** the operator lookup identifies the shared node and both workers and only the eligible worker may receive the job
+- **WHEN** one installation lease covers two workers and only one has the requested profile and a free copy
+- **THEN** the operator lookup identifies the shared node and both workers, and omniGate accepts only a choice of the eligible worker
 
 #### Scenario: Health and enrollment disagree
 
-- **WHEN** an authorized worker reports a different host or its last observation exceeds the applicable freshness limit
-- **THEN** omniGate withholds the assignment, reports the discrepancy and keeps the broker's binding intact
+- **WHEN** an authorized worker copy reports a different host or its last observation exceeds the applicable freshness limit
+- **THEN** omniGate accepts no choice of that copy, reports the discrepancy and keeps the broker's binding intact
 
 #### Scenario: The signed copy ends while the node has contact
 
 - **WHEN** the factory has not confirmed the check-out again before the signed copy ends
-- **THEN** omniManager stops the work, even though the node still reaches omniGate, and the worker stays checked out until the attempt is resolved
+- **THEN** omniManager stops the work, even though the node still reaches omniGate, and the worker copy stays checked out until the attempt is resolved
 
 #### Scenario: A QA worker is online
 
@@ -150,8 +230,9 @@ a job SHALL only increase.
 
 A held attempt SHALL track two questions separately: whether the work has ended, and
 whether the job may close or run again. The shared rules say who answers the second.
-Capacity SHALL be released only when the host proves that the work has ended, or when
-the Foundry operator takes a lost host out of service.
+Capacity SHALL be released only when the host proves that the work has ended, or when the
+Foundry operator takes a lost host out of service after the attempt's offline limit has
+passed.
 
 #### Scenario: Submit response is lost
 
@@ -166,14 +247,15 @@ the Foundry operator takes a lost host out of service.
 ### Requirement: Stop requests and result checks
 
 Cancellation SHALL be idempotent. omniGate SHALL distinguish a request to stop from a
-confirmed stop and SHALL accept confirmation only from host evidence, an unredeemed permit
-or proof that no permit was issued. It SHALL retain capacity until release is proven safe.
+confirmed stop. It SHALL accept confirmation only from host evidence or, before a permit is
+redeemed, from proof under the shared rules that no input arrived. It SHALL retain capacity
+until release is proven safe.
 
 On a host outside the governed estate, omniManager SHALL report results directly to
 omniGate. Before verifying an outcome omniGate SHALL verify the attempt number, original
-worker, host binding, qualified profile, tools, scope, input and output digests, current
-authority and required evidence. It SHALL preserve an audit record of late, duplicate or
-conflicting outcomes without repeating effects.
+worker copy, host binding, qualified profile, executor, chosen agent configurations, tools,
+scope, input and output digests, current authority and required evidence. It SHALL preserve an
+audit record of late, duplicate or conflicting outcomes without repeating effects.
 
 #### Scenario: Cancellation races completion
 
@@ -182,8 +264,8 @@ conflicting outcomes without repeating effects.
 
 #### Scenario: A closed attempt presents a result
 
-- **WHEN** a result carries a closed or lower attempt number or evidence from a different worker
-- **THEN** the result cannot alter the accepted state, release an active reservation or authorize any downstream action
+- **WHEN** a result carries a closed or lower attempt number or evidence from a different worker copy
+- **THEN** the result cannot alter the accepted state, release another attempt's reservation or authorize any downstream action
 
 #### Scenario: A launcher claims the work finished
 
@@ -194,7 +276,7 @@ conflicting outcomes without repeating effects.
 
 Each agent instance SHALL be one execution of a bound configuration within a
 single authorized attempt. The restricted record SHALL distinguish each
-instance by an attempt-scoped ID and link it to the worker, job, node,
+instance by an attempt-scoped ID and link it to the worker copy, job, node,
 configuration, start, termination or unresolved state and evidence. Multiple
 instances SHALL share the attempt's reservation, approved action limits and
 spending cap. They SHALL NOT create another permit, retry, independent
@@ -215,27 +297,29 @@ SHALL take the place of that qualification.
 
 ### Requirement: Replaceable agent runtime
 
+Every agent SHALL run inside openBot, even an agent that brings a sandbox of its own.
 For an agent attempt, omniManager SHALL start openBot through a versioned local contract
-that carries the inputs, approved work order, limits, an output location and a stop signal.
-openBot SHALL refuse a work order whose digest differs from the redeemed permit. It SHALL
-then run the approved agent runtime with its instructions, limits, a stop signal and
-connections to the gate and key broker. A fixed command without an agent MAY use a plain
-sandbox. omniManager SHALL then make the same digest check before it starts the command. A
-plain sandbox SHALL have the same limits as the action executor's environment and SHALL use
-a setup that has passed the escape tests. Before each agent start, openBot SHALL verify
-that the actual components match the approved configuration. A mismatch SHALL prevent that
-start. openBot SHALL use safeBot for standard agent work and dangerBot only for an approved
-privileged sandbox or node maintenance job. A change of class SHALL require a new approved
-job. The gate SHALL receive an opaque attempt-scoped worker reference and verified limits.
-No sandbox or agent SHALL receive a reusable credential, lease, permit or control-service
-credential. The runtime SHALL return a finish class and outputs with digests. The worker
-profile SHALL name the approved runtime by version and digest, and a caller SHALL NOT
-choose its version. An agent or model request SHALL follow the requirement for agent, model
-and spending choices. A runtime SHALL NOT receive a lease, a permit, or a credential for
-omniGate, the approval service, the Enrollment Broker or a launcher. It SHALL NOT start
-work on another node. A runtime that cannot honor the domain overlay required by a worker
-class SHALL be refused for that class. Changing the runtime SHALL require a new
-qualification of the affected profile and SHALL NOT require new enrollment.
+that carries the inputs, approved work order, a reference to the attempt, limits, an
+output location and a stop signal. openBot SHALL refuse a work order whose digest
+differs from the redeemed permit. It SHALL then run the approved agent runtime with its
+instructions, limits, a stop signal and connections to the gate and key broker. A fixed
+command without an agent MAY use a plain sandbox. omniManager SHALL then make the same
+digest check before it starts the command. A plain sandbox SHALL have the same limits as
+the action executor's environment and SHALL use a setup that has passed the escape
+tests. Before each agent start, openBot SHALL verify that the actual components match
+the accepted choice and the approved configuration. A mismatch SHALL prevent that start.
+openBot SHALL use safeBot for standard agent work and dangerBot only for an approved
+privileged sandbox or node maintenance job. The gate SHALL receive an opaque
+attempt-scoped worker reference and verified limits. No sandbox or agent SHALL receive a
+reusable credential, lease, permit or control-service credential. The runtime SHALL
+return a finish class and outputs with digests. The worker profile SHALL name the
+approved runtime by version and digest, and a caller SHALL NOT choose its version. An
+agent or model request SHALL follow the requirement for agent, model and spending
+choices. A runtime SHALL NOT receive a lease, a permit, or a credential for omniGate,
+the approval service, the Enrollment Broker or a launcher. It SHALL NOT start work on
+another node. A runtime that cannot honor the domain overlay required by a worker class
+SHALL be refused for that class. Changing the runtime SHALL require a new qualification
+of the affected profile and SHALL NOT require new enrollment.
 
 An action executor is the component inside the sandbox that runs approved
 operations for an omniWorker. It MAY run without its original control
@@ -268,6 +352,11 @@ cannot, no action SHALL run.
 Executor and gate logs SHALL be treated as sensitive. They
 SHALL be readable only by those allowed to read the job's evidence and SHALL NOT be
 sent to a shared log or a vendor.
+
+#### Scenario: An agent has a sandbox of its own
+
+- **WHEN** a job needs Claude Code and the node could also start it alone in its own sandbox
+- **THEN** omniManager starts it only inside openBot, and its actions still pass through the action gate
 
 #### Scenario: A standard or privileged tool asks for worker credentials
 
@@ -332,7 +421,7 @@ sent to a shared log or a vendor.
 #### Scenario: The agent runtime looks for another way out
 
 - **WHEN** an agent runtime tries to open a workspace file, a host folder or any connection other than its gate and key broker
-- **THEN** the attempt fails and no project file or key is exposed
+- **THEN** the access is blocked and recorded and no project file or key is exposed
 
 #### Scenario: A command contains private text
 
@@ -349,7 +438,7 @@ unknown usage SHALL count as having spent its full allowance.
 #### Scenario: Spending reaches the cap
 
 - **WHEN** the next model call could take the job past its spending cap
-- **THEN** the broker refuses that call and the attempt reports the cap as the reason
+- **THEN** the key broker refuses that call and the attempt reports the cap as the reason
 
 #### Scenario: A later attempt inherits the remaining cap
 
@@ -369,10 +458,10 @@ figures SHALL be marked. A runtime's own analytics SHALL NOT be the only cost re
 
 ### Requirement: New workloads use worker profiles
 
-A new kind of work SHALL be added as a qualified worker profile without changing the
-caller API or launcher contract. Work that uses no agent SHALL follow the same
-permit, limit, record and result rules. A new operation on a governed host SHALL
-still require clearing registration.
+A new kind of work SHALL be added as a qualified worker profile without changing the caller
+API or launcher contract. Work that uses no agent SHALL follow the same permit, limit,
+record and result rules. The shared rules say when a new operation also needs clearing
+registration.
 
 #### Scenario: A test job has no agent
 
@@ -404,6 +493,11 @@ time. It SHALL hold no other work or credential and SHALL NOT be able to open th
 of another account or of omniManager. Limits on network access SHALL be enforced outside
 WSL. The escape tests SHALL show that one account's WSL cannot reach another's.
 
+#### Scenario: A level 2 sandbox tries another account
+
+- **WHEN** an administrator inside a level 2 sandbox tries to open another account's files, omniManager's files or another account's WSL
+- **THEN** the access is blocked and recorded, and only files that Windows shares with every account can be read
+
 #### Scenario: A node's software changes
 
 - **WHEN** an update changes a node's WSL version after its escape tests passed
@@ -417,7 +511,7 @@ WSL. The escape tests SHALL show that one account's WSL cannot reach another's.
 #### Scenario: A security update waits too long
 
 - **WHEN** a security update for a node's container software has waited for 7 days since omniManager found it
-- **THEN** no new attempt runs at level 1 on that node until it is updated and passes the tests again
+- **THEN** the node receives no new job at level 1 until it is updated and passes the tests again
 
 ### Requirement: Sandbox records and snapshots
 
@@ -425,12 +519,23 @@ omniGate SHALL record each sandbox's owner, scope, node, recipe digest, limits, 
 state and snapshot digests, and SHALL reserve its capacity until destruction is proven.
 A snapshot SHALL be verified before reuse, SHALL NOT contain credentials and SHALL NOT
 be used outside its scope. A reusable snapshot SHALL be rebuilt from the approved recipe
-by a builder that runs no agent.
+by a builder that runs no agent. The approval of that rebuild job SHALL name the
+recipe's digest and SHALL count as the approval of the recipe.
 
 #### Scenario: Several jobs build and use one sandbox
 
 - **WHEN** a privileged job works out a recipe, an agent-free builder rebuilds the sandbox from the approved recipe, a separate check verifies its snapshot and standard test jobs then use it
 - **THEN** each test starts in a fresh copy of the verified snapshot under its own permit and the sandbox capacity is charged to the node once
+
+#### Scenario: A recipe changes after approval
+
+- **WHEN** a rebuild job is about to start and the recipe's digest differs from the one that its approval names
+- **THEN** the rebuild does not start and no snapshot is made
+
+#### Scenario: A snapshot is not fit for reuse
+
+- **WHEN** a snapshot is unverified, contains a credential or belongs to another scope
+- **THEN** no job starts from it and the refusal is recorded
 
 #### Scenario: A sandbox expires
 
@@ -439,24 +544,26 @@ by a builder that runs no agent.
 
 ### Requirement: Node repair steps
 
-Before a diagnosis or a repair starts, omniGate SHALL stop placement on the node and
-confirm that no other attempt is open, and omniManager SHALL isolate other work's data and
-credentials. Before administrator rights are granted for a repair, omniManager SHALL also
-record a recovery method. Activity records SHALL leave the node as they are produced. After
-a repair, the node SHALL stay out of service until a check that runs off the node,
-independent of the repair agent, passes. After a diagnosis alone, it MAY return to work
-once the diagnosis has ended. The key broker for this work SHALL run off the node, so that
-an administrator there cannot read a key.
+Before a diagnosis or a repair starts, omniGate SHALL stop placement on the node and confirm
+that no other attempt is open or still holds capacity, and omniManager SHALL isolate other
+work's data and credentials. Before administrator rights are granted for a repair,
+omniManager SHALL also record a recovery method. Activity records SHALL leave the node as
+they are produced. After a repair, the node SHALL stay out of service until a check that
+runs off the node, independent of the repair agent, passes. After a diagnosis that leads to
+no repair, it MAY return to work once the diagnosis has ended. The key broker for this work
+SHALL run off the node, so that an administrator there cannot read a key. A repair SHALL use
+its own model key with a low spending limit, and that key SHALL be revoked when the job
+ends.
 
 #### Scenario: A diagnosis is requested on a busy node
 
-- **WHEN** a diagnosis is requested for a node with another open attempt
-- **THEN** placement stops and the diagnosis waits until that attempt is closed and other work's data and credentials are isolated
+- **WHEN** a diagnosis is requested for a node where another attempt is open or still holds capacity
+- **THEN** placement stops and the diagnosis waits until that attempt is closed, its capacity is released and other work's data and credentials are isolated
 
 #### Scenario: An approved repair succeeds
 
 - **WHEN** an emptied node completes an approved repair within its window and the independent check passes
-- **THEN** administrator rights have ended, the records exist off the node and placement may resume
+- **THEN** administrator rights have ended, the repair's own key is revoked, the records exist off the node and placement may resume
 
 #### Scenario: Records stop or verification fails
 
@@ -465,18 +572,27 @@ an administrator there cannot read a key.
 
 ### Requirement: Recovery from lost or restored records
 
-After a restore, failover or journal loss that may have removed records, the
-affected service SHALL start frozen. It SHALL raise a recovery number held outside its
-database and SHALL reject permits issued under a lower number. It SHALL compare
-independent records before reopening and SHALL hold every job it cannot account for. A
-missing redemption record from the affected period SHALL NOT prove that an attempt
-never started. A host that has lost its journal SHALL leave service until it has been
-checked.
+After a restore, failover or journal loss that may have removed records, the affected
+service SHALL start frozen. omniGate SHALL raise a **recovery number** held outside its
+database and SHALL reject permits issued under a lower number. A loss at omniGate SHALL
+cover every permit. A lost host journal SHALL cover only that host's permits. The service
+SHALL compare independent records, including the factory's check-outs, before reopening and
+SHALL hold every job it cannot account for. A missing redemption record from the affected
+period SHALL NOT prove that an attempt never started. When only the factory's record shows
+an attempt, omniGate SHALL hold it. It SHALL report the end once the node's journal proves
+that nothing started, or once the attempt is settled under the rules for held work. Until
+then that worker copy SHALL stay signed out. A host that has lost its journal SHALL leave service
+until it has been checked.
 
 #### Scenario: omniGate returns to an earlier state
 
 - **WHEN** omniGate is restored to a time before a permit was redeemed
 - **THEN** it starts frozen, the earlier permit is refused and no further attempt starts until the job is accounted for
+
+#### Scenario: omniGate forgets a check-out
+
+- **WHEN** omniGate is restored to a time before an attempt for which the factory signed out a copy of Atlas, and the node's journal proves that nothing started
+- **THEN** omniGate reports that attempt as ended and the factory checks that copy in once
 
 #### Scenario: A host loses its journal
 
@@ -485,19 +601,18 @@ checked.
 
 ### Requirement: Controlled replacement and rollback
 
-A launcher change and a runtime change SHALL be separate operations and SHALL NOT
-be combined for the same scope. Each SHALL freeze new launches, account for every
-open attempt, change the binding and run a canary before reopening. The canary SHALL be
-a test attempt and the only new launch during the freeze. A freeze SHALL
-NOT block results, cancellations or health reports. Open attempts SHALL keep their
-original launcher and runtime. Rollback SHALL follow the same steps and SHALL NOT
-restore earlier database contents. A change SHALL preserve enrollment, audit
-history, authorization checks and caller-visible behavior. Qualification SHALL
-exercise two independent launchers and two independent runtimes in every
-combination through the same client and compare effects against independent
-observations. A test double alone SHALL NOT qualify a live deployment. The clearing
-launcher MAY be exercised in a separate test runner group. That SHALL NOT qualify a
-governed host.
+A launcher change and a runtime change SHALL be separate operations and SHALL NOT be
+combined for the same scope. Each SHALL freeze new launches, account for every open attempt,
+change the binding and run a canary. It SHALL reopen only after a canary has passed. The
+canary SHALL be a test attempt and the only new launch during the freeze. A freeze SHALL NOT
+block results, cancellations or health reports. Open attempts SHALL keep their original
+launcher and runtime. Rollback SHALL follow the same steps and SHALL NOT restore earlier
+database contents. A change SHALL preserve enrollment, audit history, authorization checks
+and caller-visible behavior. Qualification SHALL exercise two independent launchers and two
+independent runtimes in every combination through the same client and compare effects
+against independent observations. A test double alone SHALL NOT qualify a live deployment.
+The clearing launcher MAY be exercised in a separate test runner group. That SHALL NOT
+qualify a governed host.
 
 #### Scenario: Change the launcher while a job is running
 
@@ -508,6 +623,11 @@ governed host.
 
 - **WHEN** a binding returns to its earlier launcher or runtime while an attempt under the replacement has an uncertain outcome
 - **THEN** only new attempts use the restored binding, the uncertain attempt stays held and its evidence remains available
+
+#### Scenario: A canary fails
+
+- **WHEN** the canary of a launcher or runtime change fails or has an uncertain outcome
+- **THEN** new launches stay frozen until a later canary passes or the earlier binding is restored and its own canary passes
 
 #### Scenario: Freeze during live work
 

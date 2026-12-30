@@ -7,5 +7,8 @@ origin:
     Brett Heap decided on 2026-12-28 which rules of openXfactory's
     define-foundry-orchestration draft move to openXfoundry's own specification.
     The ratified component layout asks for that before a runtime is selected.
+    On 2026-12-29 Brett Heap moved the choice of worker from omniGate to the
+    omniManager on the chosen node and allowed several copies of one worker. On
+    2026-12-30 Brett Heap decided that every agent runs inside openBot until a trial.
   proposed_by: Claude at Brett Heap's request
   proposed_on: 2026-12-28

@@ -10,16 +10,23 @@ to the Foundry itself, such as how it stores a snapshot. Keeping both kinds toge
 mean a new openXfactory release for every small change here.
 
 The [ratified component layout](https://github.com/opensoft/openXfactory/blob/main/openspec/changes/split-factory-components/design.md)
-gives the Foundry its own repositories. It asks for this overlap to be settled before an agent
-runtime is selected.
+gives the Foundry its own repositories. It asks for this overlap to be settled before an
+agent runtime is selected. omniGate has [repositories of its
+own](https://github.com/opensoft/openXfactory/pull/1414), and openXfoundry selects one
+tested release of it.
 
 ## What Changes
 
-- **Follow the shared rules.** openXfactory keeps the rules that others rely on, who decides
-  and the safety limits. When the two disagree, the shared rule wins.
-- **Place work in one step.** omniGate chooses a qualified worker, reserves capacity and
-  creates the attempt together. It always knows where each worker may run.
-- **Start agents through openBot.** omniManager starts openBot for one attempt. openBot runs
+- **Follow the shared rules.** openXfactory keeps the rules that others rely on, the rules for
+  digital workers, who decides and the safety limits. When the two disagree, the shared rule
+  wins.
+- **Place work in one step.** omniGate chooses a machine with a worker that fits, reserves
+  capacity and creates the attempt together.
+- **Let the machine choose the worker.** omniManager picks a free worker copy there. omniGate
+  checks the choice, takes that copy for the attempt and asks the factory to sign it out before
+  it releases any input. One worker may have several copies, on one machine or on several.
+- **Start agents through openBot.** Every agent runs inside openBot for now, and the owner decides
+  again after a trial. omniManager starts openBot for one attempt. openBot runs
   a replaceable agent runtime. Agents act only through an action gate and never hold a key.
 - **Keep the agent and its tools apart.** Each runs in its own isolated environment.
 - **Track spending and cost.** The balance covers every attempt of a job, and cost records
@@ -51,6 +58,9 @@ offline replay rules.
   either is ratified.
 - **openBot** follows the runtime rules here. It refers to them by revision and does not
   include this repository.
+- **omniGate** will carry out many of these rules. They stay here until both drafts are
+  ratified. A separate change may then move the ones that only omniGate follows to its own
+  specification.
 - **openXfoundry-code** gets no change yet. Its offline replay stays as it is.
 
 This draft deploys no service, enrolls no machine, selects no runtime and grants no

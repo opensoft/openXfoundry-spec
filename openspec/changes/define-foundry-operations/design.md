@@ -5,27 +5,36 @@ approved.
 
 These rules began in openXfactory's [Foundry draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/proposal.md).
 The [ratified component layout](https://github.com/opensoft/openXfactory/blob/main/openspec/changes/split-factory-components/design.md)
-keeps shared rules in openXfactory and has the Foundry built here. On December 28, 2026 the
-owner split the draft the same way. A rule stays in openXfactory when something outside the
-Foundry must follow it or rely on it. The rest moved here.
+keeps shared rules in openXfactory and gives the Foundry its own repositories. On December
+28, 2026 the owner split the draft the same way. A rule stays in openXfactory when
+something outside the Foundry must follow it or rely on it. The rest moved here.
 
-**Which rule wins.** The Foundry follows an exact revision of the shared rules. When a rule
-here disagrees with a shared one, the shared rule wins.
+**Where omniGate is built.** omniGate has [its own
+repositories](https://github.com/opensoft/openXfactory/pull/1414). openXfoundry selects
+one tested release of it, and nobody else does. This repository holds the tested
+combination of omniGate, a launcher and the machine side. The rules here about omniGate
+stay here for now. Once both drafts are ratified, a separate change may move the ones that
+only omniGate follows.
+
+**Which rule wins.** The Foundry follows an exact revision of the shared Foundry and worker
+rules. When a rule here disagrees with a shared one, the shared rule wins.
 
 **What exists today.** This repository holds an
 [offline replay of managed attempts](../extract-managed-attempts/proposal.md). It evaluates
 recorded examples and starts nothing. Everything else in this design is proposed.
 
-**Names used here.** **omniGate** admits jobs and keeps their records. **omniManager** runs on
-each machine, called an **omniNode**. **openBot** runs the agents of one job there. **Hermes**
-is the approval service in use today. The **owner** is the Foundry owner, the person
-accountable for this Foundry. **Formen** is the short name for the xFactory Foremen.
-**Atlas W-127** is the example worker, which the worker draft introduces. The
-[shared design](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md) explains permits, launchers, rings, test attempts and isolation levels.
+**Names used here.** **omniGate** admits jobs and keeps their records. **omniManager** runs
+on each machine, called an **omniNode**. **openBot** runs the agents of one job there.
+**Hermes** is the approval service in use today. The **owner** is the Foundry owner, the
+person accountable for this Foundry. The **Formen** in this design are the Domain, Tenant and
+Subject Formen of xMind. **Atlas W-127** is the example worker, which the worker draft
+introduces. A **worker copy** is one installed copy of a worker on one node, with its own copy
+number. The [shared design](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md)
+explains permits, executors, launchers, rings, test attempts and isolation levels.
 
 ## Goals / Non-Goals
 
-**Goals.** Place each job on a worker and machine that qualify for it. Keep one trustworthy
+**Goals.** Place each job on a machine that qualifies and has a worker that fits. Keep one trustworthy
 record of every attempt. Run agents where they cannot reach keys, other work or the machine.
 Recover from lost records without a second start. Replace a launcher or a runtime with work
 in flight.
@@ -40,16 +49,48 @@ enrolling a machine and choosing a production runtime each need their own decisi
 
 ### 1. Keep placement and attempts in omniGate
 
-omniGate picks the worker and reserves its capacity in one transaction. If a
-replaceable part did this, changing that part would mean migrating capacity and
-history. Where a clearing operation already fixes the worker, omniGate confirms
-that worker and never substitutes another.
+omniGate picks the node and reserves its capacity in one transaction. If a replaceable part
+did this, changing that part would mean migrating capacity and history. The omniManager on that
+node then picks the worker copy, the executor and the agent, and omniGate checks the choice.
+The [shared design](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#placement-and-evidence) says who decides what. The working steps are here.
 
-**Signing the worker out and in.** omniGate asks the factory for the worker once it has
-chosen the node. A refusal closes the attempt. If no answer comes, the factory may still
-have signed the worker out, so omniGate keeps the attempt open and asks again. When an
-attempt closes, omniGate reports the end until the factory confirms it. Otherwise the
-worker would stay signed out and could take no other job.
+| Step | What omniGate stores | If it fails |
+| --- | --- | --- |
+| 1. Place | The attempt, its node and the reservation, together | There is no attempt |
+| 2. Permit | One single-use permit that leaves the worker open | The attempt closes as never started |
+| 3. Choice | The accepted choice and the request for the check-out, together | omniManager may offer another one |
+| 4. Check-out | The factory's answer | A refusal closes the attempt as never started. Without an answer omniGate asks again. |
+| 5. Release | The redemption and the release of the input | The attempt closes as never started |
+
+**Finding a node with a worker.** omniManager reports which worker copies it holds and which
+are free. omniGate leaves out a node with no suitable copy for the job. It counts the attempts
+there that still have to choose, so that two jobs do not wait for one copy. The report is a
+hint. Only the check of the choice counts.
+
+**Taking a worker copy.** An accepted choice takes that copy, and no other attempt can take
+it. It is free again once the attempt has closed, its capacity is released and the factory has
+confirmed the report of its end.
+
+**Choosing again.** A refused choice reserves nothing. omniManager may choose again up to three
+times, and a factory may set a lower number. The owner chose three for omniGate's own
+[first service](https://github.com/opensoft/omniGate-spec/pull/3).
+
+**Handing the permit back.** When no copy fits, omniManager returns the permit unused. An
+answer can be slow and not lost, so omniManager first closes the attempt in its journal and
+refuses input that still arrives. The job does not return to that node until a copy there
+becomes free, the node's report changes or an operator allows it. Otherwise the job could go
+back and forth without end.
+
+**When the worker is already named.** A clearing operation, a review decision or a crew's
+record may name the worker. omniGate then picks only a node with a copy of that worker and
+accepts no other.
+
+**Signing the worker copy out and in.** omniGate asks the factory for the copy once it has
+accepted the choice. A refusal closes the attempt. If no answer comes, the factory may still
+have signed the copy out, so omniGate keeps the attempt open and asks again. If the job is
+cancelled or a check fails before the input is released, the attempt closes as never started.
+When an attempt has closed and its capacity is released, omniGate reports the end until the
+factory confirms it. Otherwise that copy would stay signed out and could take no other job.
 
 During a job the node works from a signed copy of the worker record with an end time.
 omniGate sends a new copy after the factory has confirmed the check-out again. When the
@@ -63,21 +104,21 @@ offered, reserved, running, terminated and reclaimed. Every attempt names
 three more things.
 
 - **Attempt number.** Number attempts upward within a job. omniManager
-  checks the worker and node binding as well as the number. Refuse a number
+  checks the worker copy and its node binding as well as the number. Refuse a number
   equal to or lower than the highest in its journal, except to resume its own
   entry that never started. A repeated delivery can report the attempt's
   state but cannot start it again. Hold conflicting evidence.
 - **One open attempt per job.** Keep an uncertain attempt open until its
-  end is proven or the designated owner records a resolution under the
+  end is proven or a decision is recorded under the
   [shared rules](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#7-hold-what-is-uncertain). A later attempt needs proof of no input release or a fresh approval.
   Closing a record alone cannot make an unresolved host safe to reuse.
-- **Execution record.** Record the factory worker reference, node binding,
-  skill and qualification references, profile and policy revisions, launcher,
-  class, input digests and approved work order digest. Pin the runtime,
-  openBot, sandbox and approved set of agent configurations where applicable.
-  Keep the persona revision, voice settings and observed instance records
-  with the evidence. For a fixed command record its digest instead.
-  Preserve verification references and the actual result with that attempt.
+- **Execution record.** Record the factory worker reference, the worker copy and its
+  version, node binding, executor, skill and qualification references, profile and
+  policy revisions, launcher, class, input digests and approved work order digest.
+  Pin the runtime, openBot, sandbox and approved set of agent configurations where
+  applicable. Keep the persona revision, voice settings and observed instance
+  records with the evidence. For a fixed command record its digest instead. Preserve
+  verification references and the actual result with that attempt.
 
 #### One worker across three jobs
 
@@ -111,7 +152,7 @@ cannot make Atlas independent. In `J-19` the fixed command needs its own
 skill evidence, permit, limits and result. It has no persona or model to
 test. The three jobs need no shared session or common host.
 
-A worker may be idle with no running process, wallet or location. Its
+A worker may be idle with no running process, wallet or worker copy. Its
 display name can change and a retired factory ID remains reserved.
 
 A runtime may coordinate several instances for one approved attempt.
@@ -129,46 +170,50 @@ revoke its affected grants immediately. Fresh Foundry qualification cannot resto
 grants. Atlas keeps `W-127`. Refuse any profile whose required checks are unavailable.
 
 The [candidate enrollment design](https://github.com/opensoft/openXfactory/blob/7f050ac31c8837fc726b313809e97fad2399d628/openspec/changes/add-ring-enrollment-binding/design.md#decisions)
-makes worker IDs local to a host. Two hosts may each have `W1`. A factory
-must explicitly link its worker to a verified broker binding. Never join
-on a display name or bare local ID. Require one unambiguous current location
-for placement. Before moving Atlas, settle or hold existing attempts, block
-new starts, prove the old location can no longer execute and obtain the new
-owner and broker decisions. Keep Atlas unavailable while any attempt is
-unresolved. No lease, permit, sandbox or job authority moves with Atlas.
+makes worker IDs local to a host. Two hosts may each have `W1`. A factory must explicitly
+link each worker copy to a verified broker binding. Never join on a display name or bare local
+ID.
 
-**If two nodes report Atlas.** A second report cannot create another
-worker or grant another assignment. Hold new starts, reconcile the known
-attempts and verify which binding can still execute. A disconnected node
-is unresolved until the existing recovery rules establish the outcome.
-Two authorized instances on one node can contribute to the same attempt.
-They cannot count as independent reviewers of each other.
+**Atlas may have several copies.** Node A may hold three copies and node B five. All of them
+are Atlas, with one ID, one set of approvals and one history. Each copy has its own number,
+binding and check-out and does one job at a time. The factory sets the largest number of
+copies. The [worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/design.md#check-out-and-check-in) covers versions, withdrawal and what a copy learned.
+An independently accountable copy needs a new factory ID and its own qualification.
 
-A future design could let the same worker perform different jobs on several
-nodes at once. That would need separate, revocable job and host bindings,
-aggregate worker limits, isolated inputs, conflict checks and a way to
-reconcile simultaneous learning proposals. It would still be one worker.
-An independently accountable copy needs a new factory ID and its own
-qualification. This draft retains **one active location per worker**.
+**Each copy is in one place.** Require one unambiguous current location for a copy before it
+takes a job. Before moving a copy, settle or hold its attempt, block new starts with it, prove
+that the old location can no longer execute and obtain the new owner and broker decisions. No
+lease, permit, sandbox or job authority moves with it. The other copies keep working.
+
+**If two nodes report the same copy.** A second report cannot create another worker or grant
+another assignment. Hold new starts with that copy, reconcile the known attempts and verify
+which binding can still execute. A disconnected node is unresolved until the existing recovery
+rules establish the outcome. If both nodes present the same check-out and the factory's record
+cannot show which is genuine, omniGate asks both to stop. A copied machine could otherwise work
+beside the real one. Atlas's other copies stay usable.
+
+**Atlas cannot review himself.** Neither two copies nor two authorized instances on one node
+count as independent reviewers of each other.
 
 ### 2. Join enrollment and health before placing work
 
-Use the broker's binding to answer where a worker is authorized to run. Join the
-latest authenticated observation for the same worker. A different host, a stale
-report or a missing authority blocks placement and says why. A health report
+Use the broker's binding to answer where a worker copy is authorized to run. Join the
+latest authenticated observation for the same copy. A different host, a stale
+report or a missing authority blocks that copy and says why. A health report
 cannot move a binding.
 
 **Worked example.** Node N has one lease covering two workers. W1 has a Linux CI
 profile and W2 a simulation profile. Four processor units remain. Job J1 needs
-three. omniGate places it on W1 and reserves three units. A two-unit simulation
-now waits even though W2 is idle. The operator view shows the shared node and
-the reason. This example implies no real machine, policy or job.
+three and the CI profile. omniGate places it on node N and reserves three units.
+omniManager there chooses the free copy of W1. A two-unit simulation now waits even though
+W2 is idle. The operator view shows the shared node and the reason. This example implies no
+real machine, policy or job.
 
 | Situation | Action |
 | --- | --- |
 | Launcher silent, permit redeemed | Ask omniManager. Its journal and report decide. |
-| Cancellation requested | Refuse later redemption. If already redeemed, wait for the host to prove the stop. |
-| Result from a closed or lower-numbered attempt | Refuse it, record it and change nothing else |
+| Cancellation requested | Refuse later redemption. Before a redemption the attempt closes as never started, unless input could already be read on the node. After one, wait for the host to prove the stop. |
+| Result from a closed or lower-numbered attempt | Refuse the result and record it. Proof from the host that the work has ended still releases that attempt's own capacity. |
 
 The shared design covers [held jobs and who settles them](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#7-hold-what-is-uncertain).
 
@@ -178,10 +223,13 @@ These proposed operations are for operators only. Callers never see them.
 
 | Operator operation | Answers |
 | --- | --- |
-| `workers` | Which skills and qualifications are current? Which binding and observation locate this worker? Can it take the job? Return reasons and references only in the operator's permitted scope. |
+| `workers` | Which skills and qualifications are current? Which copies does this worker have, and which binding and observation locate each one? Is a copy free? Return reasons and references only in the operator's permitted scope. |
 | `bindings` | Which launcher serves each host class, and which runtime serves each profile? |
 | `freeze` | Stop new launches for a scope. Results, cancellations and health reports stay open. |
-| `outstanding` | Which attempts are still open, on which node, launcher and runtime? |
+| `outstanding` | Which attempts are still open, on which node, launcher and runtime? Which jobs wait because a node returned them? |
+| `cancel_attempt` | Close an attempt whose permit is not redeemed yet, such as one that still waits for a check-out. |
+| `allow_again` | Let a returned job go to the same node again, for example after a missing approval was added. |
+| `retire_host` | Take a lost host out of service once the offline limit has passed. This releases the capacity of its attempts and settles no held job. |
 
 ### 3. Keep the runtime contract local to the node
 
@@ -191,7 +239,7 @@ under a second, smaller one.
 | omniManager gives openBot | openBot returns |
 | --- | --- |
 | A read-only input directory and an empty output directory | Output files with a manifest of digests |
-| The approved work order, with an attempt reference, worker class, allowed actions and addresses, configuration digests, instructions, domain overlay and expected outputs | A finish class of completed, refused, failed, stopped, unknown or cleanup failed, with instance evidence |
+| The approved work order, with the worker class, allowed actions and addresses, configuration digests, instructions, domain overlay and expected outputs. Beside it, a reference to the attempt. | A finish class of completed, refused, failed, stopped, unknown or cleanup failed, with instance evidence |
 | Limits for time, processor, memory, storage and network | Usage it can measure |
 | A stop signal with a grace period | Exit within the grace period, or the host ends it |
 
@@ -209,7 +257,8 @@ keep unresolved capacity held. The shared design says
 
 - **Selection.** A job asks for a skill and a worker class. The worker
   profile names the approved runtime. A job may also ask for an agent and model
-  from the [approved lists](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#choose-the-agent-and-model-for-a-job). It cannot choose the machine or launcher.
+  from the [approved lists](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#choose-the-agent-and-model-for-a-job). It cannot choose the machine,
+  worker, executor or launcher.
 - **Omnigent's role.** Omnigent divides the work of one attempt among agents,
   runs their checks and assembles the result. The
   [domain overlay](https://github.com/opensoft/openXfactory/blob/2aab853247b674a759939366645a1eb2cab06f6c/contracts/omnigent/README.md) still supplies worker
@@ -228,6 +277,10 @@ keep unresolved capacity held. The shared design says
 contains an agent's work on a node. It has two bots inside it. **safeBot** runs the
 standard class and **dangerBot** runs the privileged sandbox and node maintenance classes.
 Its first release is for machines the organization owns.
+
+**Every agent runs inside openBot,** even one that brings a sandbox of its own. The owner
+decided this on December 30, 2026 and decides again after
+[a trial](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#every-agent-runs-inside-openbot) that compares openBot with Claude Code alone.
 
 omniManager starts openBot for one attempt. openBot then starts the approved
 runtime under the contract above. Changing the runtime leaves openBot alone.
@@ -271,8 +324,8 @@ sandbox has the same limits as the action executor's environment and the same te
 settings.
 
 This separation costs an extra environment for each attempt. Agents also lose their
-built-in tools, which may lower the quality of their work. Measure that in the first
-trial.
+built-in tools, which may lower the quality of their work. The trial measures that, together
+with the time and the cost.
 
 Two rules apply to every execution class except node maintenance, which works on the host
 itself and has [its own controls](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#9-treat-node-maintenance-as-a-separate-rare-job-type):
@@ -328,8 +381,12 @@ A restored database can forget that a permit was used. A **recovery number**, ke
 outside omniGate's database, prevents a second start.
 
 1. After a restore, a switch to another copy or a lost host journal, start frozen.
-2. Raise the recovery number. Every permit issued under a lower number is refused.
-3. Compare omniGate's records with host journals, Hermes and clearing.
+2. Raise the recovery number. Every permit issued under a lower number is refused. A lost
+   host journal raises it for that host only.
+3. Compare omniGate's records with host journals, Hermes, clearing and the factory's
+   check-outs. Hold an attempt that only the factory knows. Report its end once the
+   node's journal proves that nothing started, or once the hold is settled. Otherwise
+   that worker copy would stay signed out for good.
 4. Hold every job that cannot be accounted for. Then reopen.
 
 A host that has lost its journal leaves service until it has been checked.
@@ -339,7 +396,7 @@ A host that has lost its journal leaves service until it has been checked.
 ```mermaid
 flowchart LR
     accTitle: Changing a launcher or runtime
-    accDescr: New launches are frozen. Open attempts finish under their original bindings or are held. The binding changes and a canary runs before work reopens.
+    accDescr: New launches are frozen. Open attempts finish under their original bindings or are held. The binding changes and a canary must pass before work reopens.
     freeze["Freeze<br/>new launches"] --> list["List open<br/>attempts"]
     list --> drain["Finish, cancel<br/>or hold each one"]
     drain --> change["Change<br/>the binding"]
@@ -401,8 +458,9 @@ own approval, permit and attempt. They share a **sandbox record** owned by
 omniGate, which holds the owner, scope, node, recipe digest, limits, expiry,
 state and snapshot digests.
 
-1. **Build.** An agent in a privileged job may work out the recipe. After approval,
-   a builder that runs no agent rebuilds the sandbox from that recipe.
+1. **Build.** An agent in a privileged job may work out the recipe. A second job
+   rebuilds the sandbox from it with a builder that runs no agent. Whoever approves
+   that rebuild job also approves the recipe, because the approval names its digest.
 2. **Verify.** A separate check compares the rebuilt sandbox with the recipe.
    omniManager then takes a snapshot and records its digest.
 3. **Use.** Standard jobs run tests in fresh copies of that snapshot. A job may
@@ -422,9 +480,10 @@ The shared design says [who reviews and approves a
 repair](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#9-treat-node-maintenance-as-a-separate-rare-job-type).
 The node is emptied before the diagnosis. The other steps follow once a repair is approved.
 
-1. **Empty the node.** omniGate stops placement there and waits until no other attempt is
-   open. omniManager removes or seals other work's data, sandboxes and credentials. If the
-   diagnosis leads to no repair, the node can return to work when it ends.
+1. **Empty the node.** omniGate stops placement there and waits until no other attempt
+   is open or still holds capacity. omniManager removes or seals other work's data,
+   sandboxes and credentials. If the diagnosis leads to no repair, the node can return
+   to work when it ends.
 2. **Confirm recovery.** Record a tested restore point or a confirmed way to
    rebuild the node.
 3. **Repair.** omniManager redeems the permit and grants temporary rights.
@@ -443,11 +502,16 @@ This draft changes none of these. Each belongs to its own owner and record.
 | Decision or contract | What this design needs |
 | --- | --- |
 | [Shared Foundry rules](https://github.com/opensoft/openXfactory/pull/1404) | The rules this design carries out. The owner reviews the two drafts together. Link an exact revision before this draft merges, and select a released version before any live work. |
-| [Worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/proposal.md) | Worker IDs, qualifications and live check-outs that omniGate can read before placement and at redemption. A repeated request or report changes nothing. |
+| [omniGate's own repositories, PR #1414](https://github.com/opensoft/openXfactory/pull/1414) | A tested omniGate release that openXfoundry selects. Before a selection, that release passes the minimum list of tests that openXfactory keeps, and the whole combination passes here. The owner ratified that change on December 29, 2026. omniGate's [first service](https://github.com/opensoft/omniGate-spec/pull/3) is ratified for standalone tests only. It already lets omniManager choose the worker. |
+| [Worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/proposal.md) | Worker IDs, copy numbers, qualifications and live check-outs that omniGate can read before placement, when it checks a choice and at redemption. A repeated request or report changes nothing. |
 | [Model key draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/add-broker-held-model-credential/proposal.md) | Permission for a key broker to hold the model key. openBot cannot be used before then. |
 | [openBot](https://github.com/opensoft/openBot) | A pinned release with a tested action gate, key broker and sandbox. openBot follows the runtime rules here and refers to them by revision. It does not include this repository, so the two never depend on each other in a loop. |
-| Connect design | Move participation, capacity and reservations from the Omnigent control plane to omniGate |
-| [Enrollment successor, PR #1389](https://github.com/opensoft/openXfactory/pull/1389) | One lease per installation with a set of host-local workers, so that several workers can share a node |
+| Connect design | omniGate holds participation, capacity and reservations in place of the Omnigent control plane. The owner agreed on December 29, 2026. |
+| [Enrollment successor, PR #1389](https://github.com/opensoft/openXfactory/pull/1389) | One lease per installation with a set of host-local workers, so that several workers and several copies of one worker can share a node |
+
+On December 29, 2026 the owner accepted every row, with updates to the drafts of openBot,
+safeBot and dangerBot so that they match the runtime rules here. An accepted row keeps the
+need in this design. It does not say that the other part is ready.
 
 ## Risks / Trade-offs
 
@@ -456,7 +520,8 @@ This draft changes none of these. Each belongs to its own owner and record.
 | omniGate becomes a point of failure | No new starts. Bound any ongoing work by revocation, authority checks and the offline limit. Hold uncertain attempts. |
 | A restored omniGate database has forgotten a start | Start frozen, raise the recovery number and compare records before reopening. Restarting takes longer. |
 | A sandbox lasts longer than its job and wastes capacity | Require an owner, limit and expiry. Show unproven cleanup to operators. |
-| The factory's worker record is down and attempts wait for a check-out | Their capacity stays reserved. An operator can see them and cancel. |
+| The factory's worker record is down and attempts wait for a check-out | Their capacity stays reserved until their permits expire. An operator can see them with `outstanding` and close them earlier with `cancel_attempt`. |
+| omniManager keeps choosing workers that omniGate refuses | A limited number of choices for each attempt. A returned job does not go straight back to the same node. |
 | Dropping a product's server also drops its safety checks | Require the action gate before the worker qualifies. openBot must maintain the gate as its sources change. |
 | Provider usage reports are late or missing | Set aside the most each call can cost, charge unknown calls in full and mark estimates. A provider-side limit is still needed. |
 | A runtime cannot honor every overlay | Qualify it per worker class and refuse the rest. |
@@ -488,18 +553,26 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | One worker, three tool choices | Separate qualified Claude Code, Codex and fixed-command attempts leave one history. An expired qualification prevents placement. |
 | Instance accounting | Two instances share one authorized attempt, one reservation and one spending limit. A third unapproved configuration cannot start. A fixed command records no instances. |
 | Two local workers called W1 | Lookups use the full binding. An ambiguous mapping, stale generation or unfinished move produces no start. |
-| The signed worker copy ends during a job | omniManager stops the work, with or without contact to omniGate. The worker stays checked out. |
+| Atlas has copies on two nodes | One worker in the lookup, with each copy and its state. Three free copies do three jobs at once, with one start each. |
+| Two attempts choose the same worker copy | One choice is accepted and one check-out is requested. The other choice is refused and releases nothing. |
+| Two jobs wait for the only free copy on a node | One is placed there. The other waits or goes elsewhere. |
+| A node uses up its choices, or no copy fits | The permit comes back unused with proof that nothing started. One release. The job does not return to that node until something there changes or an operator allows it. |
+| The signed worker copy ends during a job | omniManager stops the work, with or without contact to omniGate. The worker copy stays checked out. |
 | Credential change or revoked authority | No new worker ID, no key disclosure, no action beyond the authorized attempt. |
 | omniGate restored to a time before a redemption | It starts frozen. The old permit is refused. Zero second starts. |
+| omniGate restored to a time before a check-out | An attempt that only the factory knows is reported as ended once the node's journal proves that nothing started. That worker copy is checked in once. |
 | Host rebuilt without its journal | Zero starts until the host has been checked |
-| The factory refuses a check-out | No permit and no input, even if a saved copy says the worker is free. The reservation is released once. |
-| The factory does not answer a check-out, or its answer is lost | No permit. The attempt stays open and the same request is repeated. One check-out at most. |
-| The report of an ended attempt is lost | It is repeated until the factory confirms it. The worker is checked in once. |
-| Two jobs race for the last capacity | One reservation succeeds. Recorded use stays within both limits. |
+| The factory refuses a check-out | No redemption and no input, even if a saved copy says the worker copy is free. The attempt closes as never started and the reservation is released once. |
+| The factory does not answer a check-out, or its answer is lost | No input. The attempt stays open and the same request is repeated until an answer, a cancellation or the end of the permit. One check-out at most. |
+| A check fails or the job is cancelled after the check-out and before the redemption | No input. The attempt closes as never started. One release and one check-in. |
+| Two running nodes present one check-out, and the factory's record cannot show which is genuine | Both are asked to stop. Neither gets a new start for that worker copy. The other copies stay usable. |
+| The report of an ended attempt is lost | It is repeated until the factory confirms it. The worker copy is checked in once and stays taken until then. |
+| Two jobs race for the last capacity | One reservation succeeds. Recorded use stays within the host and ring limits. |
 | Cancellation races completion | One final outcome. Capacity is released once, after proof. |
-| Runtime tries to reach a service or another node | Refused by the host and recorded |
+| Runtime tries to reach a service or another node | Blocked by the host and recorded |
 | Runtime cannot honor a required overlay | Refused before placement |
 | Action executor runs without its product's server | The job finishes without contacting that server or its vendor. |
+| A node could start Claude Code alone in its own sandbox | It starts only inside openBot |
 | Agent bypasses the action gate, a hook fails, or the gate cannot record | No action runs |
 | An agent asks for a tool that runs at the model provider | Refused before the call unless the work order allows it |
 | An agent uses its own built-in command tool | The call passes through the action gate or does not run |
@@ -513,7 +586,7 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | An administrator inside a WSL sandbox tries other accounts' files, omniManager or another sandbox | Blocked and recorded. Only files that Windows shares with every account can be read. |
 | A program started by the job tries the gate, key broker, host or an unlisted address | Every connection fails |
 | A program started by the job tries to control the action executor | Refused. The executor still accepts actions only from the gate. If openBot cannot confirm this first, no action runs. |
-| The agent runtime looks for files, folders or other connections | It finds only its gate and key broker connections |
+| The agent runtime looks for files, folders or other connections | It finds only its gate and key broker connections. Each blocked try is recorded. |
 | A command contains private text | The text appears only in logs limited to readers of that job's evidence |
 | Tests reuse a sandbox | The snapshot came from an agent-free rebuild of the approved recipe. Each test starts from the verified snapshot digest. Changes made by one are absent from the next. |
 | Sandbox expires with a job running | The job stops, cleanup runs and capacity returns once, after proof. |
@@ -521,6 +594,15 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | Verification fails after a repair | No placement until the node is rebuilt or passes |
 | The host of a held job proves that its work has ended | Capacity is released once. The job neither closes nor runs again until someone decides. |
 | A rule here would allow what a shared rule refuses | Refused, with a record of the difference |
+| A launcher reports another node than omniGate chose | The permit cannot be redeemed there. Zero inputs released. |
+| Clearing, a review decision or a crew has already named the worker | A copy of that worker gets the job, or it waits. Nobody else receives it. |
+| A security update has waited 7 days at level 1 | No new job at level 1 until the node is updated and passes again |
+| Another attempt on the node is closed but still holds capacity | Neither a diagnosis nor a repair starts |
+| An approved repair succeeds | Administrator rights have ended, the repair's own key is revoked, the records are off the node and the independent check passed before new work. |
+| Launches are frozen during live work | No new launch except the canary. Results, cancellations and health reports are accepted. |
+| The canary of a change fails | Launches stay frozen until a canary passes. |
+| A recipe differs from the one that the rebuild job's approval names | No rebuild and no snapshot |
+| A snapshot is unverified, holds a credential or belongs to another scope | Refused |
 
 ## Settled Questions
 
@@ -535,5 +617,45 @@ The owner settled these on December 28, 2026 (Pacific time). The
 | What must a machine pass for level 1? | The approved [list of 32 tests](escape-tests-level-1.md), with no unclear answer |
 | What if a security update is waiting? | No pass at level 1. After 7 days the machine loses the level. |
 
+The owner settled this on December 29, 2026 (Pacific time), after a
+[review of every scenario](review/scenario-review.md).
+
+| Question | Answer |
+| --- | --- |
+| Which permits stop working when a host loses its journal? | Only that host's. A loss at omniGate stops every open permit. |
+
+The owner confirmed these later the same day.
+
+| Question | Answer |
+| --- | --- |
+| Do openBot, safeBot and dangerBot follow the runtime rules here? | Yes. Their own drafts are updated to match, and openBot does not include this repository. |
+| Who holds the ring and capacity records? | omniGate |
+
+The owner settled this last, on the same day, after a final read of all the drafts together.
+
+| Question | Answer |
+| --- | --- |
+| Who approves a sandbox recipe? | Whoever approves the job that rebuilds the sandbox from it |
+
 No question about these rules is open. The level 1 test programs still have to be built. The
 tests for levels 2 and 3 still have to be written and approved.
+
+### The later choice of worker
+
+The owner changed how a worker is chosen on the evening of December 29, 2026 (Pacific time) and
+answered the last row on December 30. The shared design lists [all of these
+answers](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#the-later-choice-of-worker). The rules here were changed to match them.
+
+| Question | Answer |
+| --- | --- |
+| Who picks the node, and who picks the worker? | omniGate picks the node. The omniManager there picks the worker copy and the executor. |
+| May one worker have several copies at work? | Yes, on one node and on several |
+| How often may omniManager choose again after a refusal? | Three times. A factory may lower this. The owner accepted this for omniGate's first service, and the rule here follows it. |
+| May an agent run outside openBot? | Not for now. The owner decides again after the trial. |
+
+The owner agreed to the detailed rules on December 30, 2026 (Pacific time), from a summary of them. These belong here.
+
+| Question | Answer |
+| --- | --- |
+| When is a worker copy free again? | Once the factory has confirmed the end of its job |
+| When may a returned job go to the same node again? | When something about the worker copies there has changed, or an operator allows it |
