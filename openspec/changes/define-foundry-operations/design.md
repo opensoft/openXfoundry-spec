@@ -110,7 +110,9 @@ three more things.
   state but cannot start it again. Hold conflicting evidence.
 - **One open attempt per job.** Keep an uncertain attempt open until its
   end is proven or a decision is recorded under the
-  [shared rules](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#7-hold-what-is-uncertain). A later attempt needs proof of no input release or a fresh approval.
+  [shared rules](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#7-hold-what-is-uncertain). A later attempt needs proof of no input release or a fresh approval. With only an
+  approval, it also [waits](#wait-before-another-attempt). A finished job gets no
+  further attempt.
   Closing a record alone cannot make an unresolved host safe to reuse.
 - **Execution record.** Record the factory worker reference, the worker copy and its
   version, node binding, executor, skill and qualification references, profile and
@@ -119,6 +121,20 @@ three more things.
   applicable. Keep the persona revision, voice settings and observed instance
   records with the evidence. For a fixed command record its digest instead. Preserve
   verification references and the actual result with that attempt.
+
+#### Wait before another attempt
+
+An approver may allow another attempt while the first host is still cut off. Its work could
+then still be running, so the job could run twice. omniGate therefore records the decision and
+waits.
+
+| Question | Answer |
+| --- | --- |
+| When does the wait end? | When the host proves the end, or when its time limits have run out |
+| What is counted? | The offline limit, from omniGate's last answer to that host. An earlier run deadline, lease expiry or end of the signed worker copy ends the wait sooner. |
+| Why a margin? | The host may get that answer a little later, its clock may differ and a stop takes time. Its value still has to be fixed (task 2.2). |
+| What if omniGate no longer knows when it last answered? | It counts from its own restart, which is later. |
+| Does taking the host out of service help? | No. That releases capacity and does not shorten the wait. |
 
 #### One worker across three jobs
 
@@ -226,7 +242,7 @@ These proposed operations are for operators only. Callers never see them.
 | `workers` | Which skills and qualifications are current? Which copies does this worker have, and which binding and observation locate each one? Is a copy free? Return reasons and references only in the operator's permitted scope. |
 | `bindings` | Which launcher serves each host class, and which runtime serves each profile? |
 | `freeze` | Stop new launches for a scope. Results, cancellations and health reports stay open. |
-| `outstanding` | Which attempts are still open, on which node, launcher and runtime? Which jobs wait because a node returned them? |
+| `outstanding` | Which attempts are still open, on which node, launcher and runtime? Which jobs wait because a node returned them, or because an earlier run may still be going, and until when? |
 | `cancel_attempt` | Close an attempt whose permit is not redeemed yet, such as one that still waits for a check-out. |
 | `allow_again` | Let a returned job go to the same node again, for example after a missing approval was added. |
 | `retire_host` | Take a lost host out of service once the offline limit has passed. This releases the capacity of its attempts and settles no held job. |
@@ -502,7 +518,7 @@ This draft changes none of these. Each belongs to its own owner and record.
 | Decision or contract | What this design needs |
 | --- | --- |
 | [Shared Foundry rules](https://github.com/opensoft/openXfactory/pull/1404) | The rules this design carries out. The owner reviews the two drafts together. Link an exact revision before this draft merges, and select a released version before any live work. |
-| [omniGate's own repositories, PR #1414](https://github.com/opensoft/openXfactory/pull/1414) | A tested omniGate release that openXfoundry selects. Before a selection, that release passes the minimum list of tests that openXfactory keeps, and the whole combination passes here. The owner ratified that change on December 29, 2026. omniGate's [first service](https://github.com/opensoft/omniGate-spec/pull/3) is ratified for standalone tests only. It already lets omniManager choose the worker. |
+| [omniGate's own repositories, PR #1414](https://github.com/opensoft/openXfactory/pull/1414) | A tested omniGate release that openXfoundry selects. Before a selection, that release passes the minimum list of tests that openXfactory keeps, and the whole combination passes here. The owner ratified that change on December 29, 2026. omniGate's [first service](https://github.com/opensoft/omniGate-spec/pull/3) is ratified for standalone tests only. It already lets omniManager choose the worker. It must also make a further attempt [wait](#wait-before-another-attempt), which is raised in [its issue 7](https://github.com/opensoft/omniGate-spec/issues/7). |
 | [Worker draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-worker-identity-and-learning/proposal.md) | Worker IDs, copy numbers, qualifications and live check-outs that omniGate can read before placement, when it checks a choice and at redemption. A repeated request or report changes nothing. |
 | [Model key draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/add-broker-held-model-credential/proposal.md) | Permission for a key broker to hold the model key. openBot cannot be used before then. |
 | [openBot](https://github.com/opensoft/openBot) | A pinned release with a tested action gate, key broker and sandbox. openBot follows the runtime rules here and refers to them by revision. It does not include this repository, so the two never depend on each other in a loop. |
@@ -593,6 +609,9 @@ an observer that neither launchers nor runtimes control. Tests of the shared rul
 | Activity records stop during a repair | The window closes and the node stays out of service |
 | Verification fails after a repair | No placement until the node is rebuilt or passes |
 | The host of a held job proves that its work has ended | Capacity is released once. The job neither closes nor runs again until someone decides. |
+| Another attempt is approved 20 minutes after omniGate last answered the host | With a 60-minute limit and no earlier end, zero starts for the next 40 minutes and the margin, unless the host proves the end first |
+| A finished job is submitted again unchanged | The old receipt comes back. Zero starts. |
+| omniGate restarts during such a wait and has lost the time of its last answer | The offline limit is counted from the restart. Zero earlier starts, unless the host proves the end first. |
 | A rule here would allow what a shared rule refuses | Refused, with a record of the difference |
 | A launcher reports another node than omniGate chose | The permit cannot be redeemed there. Zero inputs released. |
 | Clearing, a review decision or a crew has already named the worker | A copy of that worker gets the job, or it waits. Nobody else receives it. |
@@ -631,11 +650,17 @@ The owner confirmed these later the same day.
 | Do openBot, safeBot and dangerBot follow the runtime rules here? | Yes. Their own drafts are updated to match, and openBot does not include this repository. |
 | Who holds the ring and capacity records? | omniGate |
 
-The owner settled this last, on the same day, after a final read of all the drafts together.
+The owner settled this on the same day, after a final read of all the drafts together.
 
 | Question | Answer |
 | --- | --- |
 | Who approves a sandbox recipe? | Whoever approves the job that rebuilds the sandbox from it |
+
+The owner settled this on December 30, 2026 (Pacific time).
+
+| Question | Answer |
+| --- | --- |
+| May a held job run again while its first machine could still be working on it? | No. It [waits](#wait-before-another-attempt) until that machine proves the end or its time limits have run out. |
 
 No question about these rules is open. The level 1 test programs still have to be built. The
 tests for levels 2 and 3 still have to be written and approved.

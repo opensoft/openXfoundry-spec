@@ -234,6 +234,13 @@ Capacity SHALL be released only when the host proves that the work has ended, or
 Foundry operator takes a lost host out of service after the attempt's offline limit has
 passed.
 
+When the shared rules make a further attempt wait, omniGate SHALL work out the last moment at
+which the earlier work could be running. It SHALL count the offline limit from its last answer
+to that host. It SHALL add a fixed margin for a slow answer, a difference between clocks and
+the time that a stop takes. When omniGate has lost the time of that answer, it SHALL count from
+its own restart. Taking the host out of service SHALL NOT shorten the wait. An operator SHALL
+be able to see why a job waits and until when.
+
 #### Scenario: Submit response is lost
 
 - **WHEN** a client repeats an identical accepted request and then changes the payload under the same operation identifier
@@ -243,6 +250,16 @@ passed.
 
 - **WHEN** the host proves that a held attempt's work has ended and nobody has decided its outcome
 - **THEN** its capacity is released once and the job neither closes nor runs again
+
+#### Scenario: A further attempt waits for a lost host
+
+- **WHEN** omniGate last answered a host 20 minutes ago, the offline limit is 60 minutes, no other time limit ends sooner and a further attempt is approved
+- **THEN** none starts for the next 40 minutes and the margin unless the host proves the end first, and an operator can see until when the job waits
+
+#### Scenario: omniGate restarts during a wait
+
+- **WHEN** omniGate restarts while a further attempt waits and the time of its last answer to the host is lost
+- **THEN** the offline limit is counted from the restart and no further attempt starts earlier unless the host proves the end first
 
 ### Requirement: Stop requests and result checks
 

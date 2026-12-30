@@ -13,11 +13,11 @@ approved every fix it led to on the same day, and the changed text was read agai
 | --- | --- |
 | Holds as first written | 31 |
 | Holds after a fix | 22 |
-| New | 14 |
-| Total | 67 |
+| New | 16 |
+| Total | 69 |
 
 The results apply to the text with this SHA-256:
-`534c9959b5b8a4450af05f8e26ffd20133d4fcffb2d5bc90dd29cf7d9e7b3af4`.
+`91b99bd23d9280c3ea59d1b89b7ad99febec65a35d1b9bc3da4334cb25ff1fa2`.
 
 After a final read of all the drafts that day, the owner approved fixes 23 to 40. The
 table below lists the ones that touch this draft. The changed text was read again.
@@ -29,6 +29,11 @@ chosen](../design.md#the-later-choice-of-worker). On December 30 the owner decid
 The owner agreed to the rules behind them on December 30, from a summary. The exact
 wording is part of the decision to ratify. The scenarios that they add or change were
 compared with the design again.
+
+Later on December 30 the owner decided that a held job
+[waits](../design.md#wait-before-another-attempt) before it runs again and that a finished job
+never does. Fixes 46 and 47 carry that, and the two new scenarios were compared with the
+design.
 
 This is a review of the text. No test has run, and nothing here is ratified.
 
@@ -65,6 +70,8 @@ This is a review of the text. No test has run, and nothing here is ratified.
 | 42 | Allow several copies of one worker, each with its own number, binding and check-out |
 | 44 | Name the Domain, Tenant and Subject Formen where all three act |
 | 45 | Keep every agent inside openBot for now |
+| 46 | Let a held job run again only when the first run can no longer be going |
+| 47 | Never run a finished job again |
 
 ## Results
 
@@ -118,6 +125,8 @@ The test column names the task that will test the scenario.
 | --- | --- | --- | --- |
 | Submit response is lost | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 2.2 | Holds |
 | The work of a held attempt has ended | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 3.2 | Holds after fix 11 and 17 |
+| A further attempt waits for a lost host | [Wait before another attempt](../design.md#wait-before-another-attempt) | 2.2, 3.9 | New, from fix 46 |
+| omniGate restarts during a wait | [Wait before another attempt](../design.md#wait-before-another-attempt) | 3.9 | New, from fix 46 |
 
 ### Stop requests and result checks
 
