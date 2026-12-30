@@ -173,7 +173,7 @@ Run them before the first job, at least every 30 days, and after a change to any
 - openBot, omniManager or these tests
 
 Each run is a [test
-attempt](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/design.md#test-attempts-come-before-evidence).
+attempt](https://github.com/opensoft/openXfactory/blob/5e86a596bd85ff4ecce3417b90b267183c000543/openspec/changes/define-foundry-orchestration/design.md#test-attempts-come-before-evidence).
 omniManager runs it and omniGate judges it. The owner's approval names the digest of the
 finished test programs and the openings above. For these tests only, it takes the place of
 proof that the worker has the skill.

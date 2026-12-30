@@ -4,7 +4,7 @@ Status: draft
 
 ## Why
 
-The Foundry's rules began in one [openXfactory draft](https://github.com/opensoft/openXfactory/blob/openspec/foundry-and-worker-rules/openspec/changes/define-foundry-orchestration/proposal.md).
+The Foundry's rules began in one [openXfactory draft](https://github.com/opensoft/openXfactory/blob/5e86a596bd85ff4ecce3417b90b267183c000543/openspec/changes/define-foundry-orchestration/proposal.md).
 Some of them bind clients, machine owners, clearing and other products. Others matter only
 to the Foundry itself, such as how it stores a snapshot. Keeping both kinds together would
 mean a new openXfactory release for every small change here.
