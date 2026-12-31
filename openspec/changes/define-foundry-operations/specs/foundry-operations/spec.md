@@ -109,7 +109,9 @@ unused. Its proof that nothing started SHALL show that it has closed the attempt
 and will refuse any input that still arrives. omniGate SHALL NOT place that job on that node
 again until a worker copy there has become free, the node's report of its worker copies has
 changed or the Foundry operator allows it. The same SHALL hold after the factory has refused
-the node's choice. When no other node fits, the job SHALL wait.
+the node's choice. The release of the worker copy that this attempt itself had taken, and the
+node's report of it, SHALL NOT count as such a change. When no other node fits, the job SHALL
+wait.
 
 When an attempt for which omniGate asked for a check-out has closed and its capacity is
 released, omniGate SHALL report the end to the factory, with references to any proposals
@@ -130,9 +132,14 @@ that the worker copy returned. It SHALL repeat the report until the factory conf
 - **WHEN** a node has returned a job unused and nothing about its worker copies has changed since
 - **THEN** omniGate offers the job to another node or lets it wait, and an operator can see why
 
+#### Scenario: A refused check-out frees its own copy
+
+- **WHEN** the factory refused a check-out and the only change on that node since then is that the refused worker copy is free again
+- **THEN** omniGate does not place the job there again and offers it to another node or lets it wait
+
 #### Scenario: The factory refuses the check-out
 
-- **WHEN** omniGate has accepted a choice and the factory's record shows that worker copy signed out for another attempt
+- **WHEN** omniGate has accepted a choice, no input could be read yet and the factory's record shows that worker copy signed out for another attempt
 - **THEN** no input is released, the attempt closes as never started and its reservation is released once
 
 #### Scenario: The factory does not answer
@@ -142,7 +149,7 @@ that the worker copy returned. It SHALL repeat the report until the factory conf
 
 #### Scenario: A check fails after the check-out
 
-- **WHEN** the factory has signed the worker copy out and the job's approval is withdrawn before the permit is redeemed
+- **WHEN** the factory has signed the worker copy out, no input could be read yet and the job's approval is withdrawn before the permit is redeemed
 - **THEN** no input is released, the attempt closes as never started, its reservation is released once and the factory checks that copy in
 
 #### Scenario: The report of an ended attempt is lost
@@ -236,10 +243,18 @@ passed.
 
 When the shared rules make a further attempt wait, omniGate SHALL work out the last moment at
 which the earlier work could be running. It SHALL count the offline limit from its last answer
-to that host. It SHALL add a fixed margin for a slow answer, a difference between clocks and
-the time that a stop takes. When omniGate has lost the time of that answer, it SHALL count from
-its own restart. Taking the host out of service SHALL NOT shorten the wait. An operator SHALL
-be able to see why a job waits and until when.
+to that host. When omniGate has lost the time of that answer, it SHALL count from its own
+restart. An earlier end SHALL count only when that host is bound by it too:
+
+- the run deadline in the permit
+- the end of a signed copy of the worker record, or of a temporary host record, as the host
+  last received it from omniGate
+- the end of a lease, once it has passed and the Enrollment Broker confirms that the host got
+  no later one
+
+omniGate SHALL then add a fixed margin for a slow answer, a difference between clocks and the
+time that a stop takes. Revoking a lease, withdrawing a record or taking the host out of service
+SHALL NOT shorten the wait. An operator SHALL be able to see why a job waits and until when.
 
 #### Scenario: Submit response is lost
 
@@ -260,6 +275,11 @@ be able to see why a job waits and until when.
 
 - **WHEN** omniGate restarts while a further attempt waits and the time of its last answer to the host is lost
 - **THEN** the offline limit is counted from the restart and no further attempt starts earlier unless the host proves the end first
+
+#### Scenario: A lease may have been renewed during the wait
+
+- **WHEN** a further attempt waits for a host that omniGate cannot reach, and the lease that omniGate knows ends before the offline limit
+- **THEN** that end does not shorten the wait until the Enrollment Broker confirms that the host got no later lease
 
 ### Requirement: Stop requests and result checks
 

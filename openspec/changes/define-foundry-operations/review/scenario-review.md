@@ -13,11 +13,11 @@ approved every fix it led to on the same day, and the changed text was read agai
 | --- | --- |
 | Holds as first written | 31 |
 | Holds after a fix | 22 |
-| New | 16 |
-| Total | 69 |
+| New | 18 |
+| Total | 71 |
 
 The results apply to the text with this SHA-256:
-`91b99bd23d9280c3ea59d1b89b7ad99febec65a35d1b9bc3da4334cb25ff1fa2`.
+`6f276d936e7ffcc6d5bffd44eac9e81cd8cb4ac8e306fe7e1ad95c4e458a14a8`.
 
 After a final read of all the drafts that day, the owner approved fixes 23 to 40. The
 table below lists the ones that touch this draft. The changed text was read again.
@@ -34,6 +34,10 @@ Later on December 30 the owner decided that a held job
 [waits](../design.md#wait-before-another-attempt) before it runs again and that a finished job
 never does. Fixes 46 and 47 carry that, and the two new scenarios were compared with the
 design.
+
+A fresh reader then compared all the drafts again and found ten more points. The owner approved
+the fix for each on the same day. Fixes 49, 51, 52 and 58 touch this draft. The scenarios that
+they add or change were compared with the design.
 
 This is a review of the text. No test has run, and nothing here is ratified.
 
@@ -72,6 +76,10 @@ This is a review of the text. No test has run, and nothing here is ratified.
 | 45 | Keep every agent inside openBot for now |
 | 46 | Let a held job run again only when the first run can no longer be going |
 | 47 | Never run a finished job again |
+| 49 | Let the end of a lease shorten the wait only when the Enrollment Broker confirms it |
+| 51 | Do not send a refused job back because its own worker copy is free again |
+| 52 | Keep an attempt open after a refused check-out when its files could already be read |
+| 58 | Say that only the Foundry uses the runtime contract |
 
 ## Results
 
@@ -101,9 +109,10 @@ The test column names the task that will test the scenario.
 | Two attempts choose one worker copy | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 42 |
 | A node has used up its choices | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 2.13, 3.12 | New, from fix 41 |
 | A returned job does not go back and forth | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 41 |
-| The factory refuses the check-out | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | Holds after fix 41 |
+| A refused check-out frees its own copy | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 51 |
+| The factory refuses the check-out | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | Holds after fix 41 and 52 |
 | The factory does not answer | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | Holds after fix 41 |
-| A check fails after the check-out | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 33, reworded by fix 41 |
+| A check fails after the check-out | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 33, reworded by fix 41 and 52 |
 | The report of an ended attempt is lost | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | Holds after fix 3 and 42 |
 
 ### Scoped worker location and availability
@@ -127,6 +136,7 @@ The test column names the task that will test the scenario.
 | The work of a held attempt has ended | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 3.2 | Holds after fix 11 and 17 |
 | A further attempt waits for a lost host | [Wait before another attempt](../design.md#wait-before-another-attempt) | 2.2, 3.9 | New, from fix 46 |
 | omniGate restarts during a wait | [Wait before another attempt](../design.md#wait-before-another-attempt) | 3.9 | New, from fix 46 |
+| A lease may have been renewed during the wait | [Wait before another attempt](../design.md#wait-before-another-attempt) | 2.2, 3.9 | New, from fix 49 |
 
 ### Stop requests and result checks
 
