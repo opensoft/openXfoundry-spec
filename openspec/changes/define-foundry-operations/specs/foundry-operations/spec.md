@@ -9,8 +9,9 @@ promises.
 **omniGate** admits jobs and keeps their records. **omniManager** runs on each machine,
 which is called an **omniNode**. **openBot** runs the agents of one job on that machine. An
 **omniWorker** is a persistent digital worker. The Foundry owner, Foundry operator, node
-owner, approval service, permit, worker copy, executor and isolation levels mean what the
-shared rules say. So do the Domain, Tenant and Subject Formen.
+owner, approval service, permit, worker copy, executor, agent adapter, installation, safety
+limits and isolation levels mean what the shared rules say. So do the Domain, Tenant and Subject
+Formen.
 
 The **agent runtime** runs the agents of one attempt. The **action gate** checks and records
 every action an agent asks for. The **key broker** uses a model key for an agent without
@@ -49,9 +50,10 @@ checks the choice. A launcher or runtime SHALL NOT choose, change or suggest any
 Concurrent placements SHALL respect the host's limit and the ring's limit. omniGate SHALL own
 the attempt record.
 
-omniGate SHALL leave out a node that reports no suitable worker copy that is left for the job.
-It SHALL count the open attempts on that node that still have to choose. A node's report of its
-worker copies SHALL serve this step only and SHALL NOT count as permission.
+omniGate SHALL leave out a node that has no suitable worker copy left for the job. A copy is
+left when the node reports more free suitable copies than it has open attempts that still have to
+choose. A held attempt does not choose any more. A node's report of its worker copies SHALL serve
+this step only and SHALL NOT count as permission.
 
 Where a clearing operation, a review decision or a crew's record already names the worker,
 omniGate SHALL choose only a node that holds a copy of that worker. It SHALL accept no other
@@ -86,13 +88,15 @@ worker for the attempt.
 
 omniManager SHALL show its choice with the permit, its host proof and a one-time value. When
 the choice passes the checks in the shared rules, omniGate SHALL store it together with the
-request for the check-out. From then on that worker copy SHALL be taken, and omniGate SHALL
+request for the check-out. It SHALL do so only while the attempt is open, in one step that no
+cancellation or freeze can come between. From then on that worker copy SHALL be taken, and omniGate SHALL
 refuse it for any other attempt. It SHALL be free again only when the attempt has closed, its
 capacity is released and the factory has confirmed the report of its end.
 
 A refused choice SHALL reserve nothing, and omniGate SHALL record it. omniManager MAY then offer
-another one, up to three times or fewer when the factory sets a lower number. A refusal for a
-cause outside the choice, such as a freeze, SHALL NOT count.
+another one. After the first choice of an attempt it MAY offer at most three more. The factory
+that the job belongs to MAY set a lower number. A refusal for a cause outside the choice, such as
+a freeze, SHALL NOT count.
 
 omniGate SHALL ask the owning factory to sign out that worker copy to that node. A saved copy
 of the worker record SHALL NOT count as a check-out. While no answer arrives, omniGate SHALL
@@ -124,7 +128,7 @@ that the worker copy returned. It SHALL repeat the report until the factory conf
 
 #### Scenario: A node has used up its choices
 
-- **WHEN** omniGate has refused as many choices for one attempt as the limit allows
+- **WHEN** omniGate has refused the first choice of an attempt and every further one that the limit allows
 - **THEN** it refuses every further choice, omniManager returns the permit unused and no input is released
 
 #### Scenario: A returned job does not go back and forth
@@ -175,17 +179,18 @@ different hosts claim the same worker copy, omniGate SHALL accept no choice of t
 SHALL redeem no permit for it until all conflicting execution authority is resolved. When two
 hosts present the same check-out and the factory's record cannot show which is genuine,
 omniGate SHALL also request a stop of the work on both. The worker's other copies SHALL stay
-usable. Neither another worker copy nor a copied persona, wallet reference or skill release
+usable, apart from the limit that the shared worker rules set for a worker with an agent ID. Neither another worker copy nor a copied persona, wallet reference or skill release
 SHALL create a second qualified worker or an independent reviewer.
 
 omniManager SHALL manage local workers, report which worker copies it holds and which are free,
 request lease renewal, report authenticated health and enforce local limits. It SHALL stop an
 attempt's work when the signed copy of the worker record ends. While the node has contact,
 omniGate SHALL send a new copy of that record only after the factory has confirmed the
-check-out again. The factory SHALL map each worker copy to an authorized node, installation
-where applicable, host-local worker ID and broker revision. Moving a worker copy to another
-node SHALL block new starts with it until any open attempt is resolved, the old location can no
-longer execute and a new binding and owner decision are verified. A move SHALL NOT copy the old
+check-out again. The factory SHALL map each worker copy to an authorized node, to the lease of
+that host where it has one, to a host-local worker ID and to a broker revision. Moving a worker
+copy to another node SHALL block new starts with it until any open attempt is resolved, the old
+location can no longer execute, the owning factory has recorded the new node and the new binding
+is verified. A move SHALL NOT copy the old
 permit, lease, sandbox or grant.
 
 #### Scenario: Local IDs repeat or a worker copy moves
@@ -201,7 +206,7 @@ permit, lease, sandbox or grant.
 #### Scenario: Two nodes claim one worker copy
 
 - **WHEN** node A loses contact during an unresolved attempt with copy 2 of Atlas and node B reports a binding for that same copy
-- **THEN** neither host receives a new start or inputs for that copy, unresolved capacity stays held, both reports remain linked to one worker while the old authority and attempt are reconciled and his other copies can take work
+- **THEN** neither host receives a new start or inputs for that copy, unresolved capacity stays held, both reports remain linked to one worker while the old authority and attempt are reconciled, and his other copies can take work within the shared limits
 
 #### Scenario: Two running nodes present one check-out
 
@@ -210,7 +215,7 @@ permit, lease, sandbox or grant.
 
 #### Scenario: Two workers share a node
 
-- **WHEN** one installation lease covers two workers and only one has the requested profile and a free copy
+- **WHEN** one host's lease covers two workers and only one has the requested profile and a free copy
 - **THEN** the operator lookup identifies the shared node and both workers, and omniGate accepts only a choice of the eligible worker
 
 #### Scenario: Health and enrollment disagree
@@ -334,29 +339,30 @@ SHALL take the place of that qualification.
 
 ### Requirement: Replaceable agent runtime
 
-Every agent SHALL run inside openBot, even an agent that brings a sandbox of its own.
-For an agent attempt, omniManager SHALL start openBot through a versioned local contract
-that carries the inputs, approved work order, a reference to the attempt, limits, an
-output location and a stop signal. openBot SHALL refuse a work order whose digest
-differs from the redeemed permit. It SHALL then run the approved agent runtime with its
-instructions, limits, a stop signal and connections to the gate and key broker. A fixed
-command without an agent MAY use a plain sandbox. omniManager SHALL then make the same
-digest check before it starts the command. A plain sandbox SHALL have the same limits as
-the action executor's environment and SHALL use a setup that has passed the escape
-tests. Before each agent start, openBot SHALL verify that the actual components match
-the accepted choice and the approved configuration. A mismatch SHALL prevent that start.
-openBot SHALL use safeBot for standard agent work and dangerBot only for an approved
-privileged sandbox or node maintenance job. The gate SHALL receive an opaque
-attempt-scoped worker reference and verified limits. No sandbox or agent SHALL receive a
-reusable credential, lease, permit or control-service credential. The runtime SHALL
-return a finish class and outputs with digests. The worker profile SHALL name the
-approved runtime by version and digest, and a caller SHALL NOT choose its version. An
-agent or model request SHALL follow the requirement for agent, model and spending
-choices. A runtime SHALL NOT receive a lease, a permit, or a credential for omniGate,
-the approval service, the Enrollment Broker or a launcher. It SHALL NOT start work on
-another node. A runtime that cannot honor the domain overlay required by a worker class
-SHALL be refused for that class. Changing the runtime SHALL require a new qualification
-of the affected profile and SHALL NOT require new enrollment.
+This Foundry SHALL allow only openBot as the executor for agent work, until the Foundry owner
+decides otherwise after a trial that compares it with an agent on its own. Every agent SHALL
+run inside openBot, even an agent that brings a sandbox of its own. omniManager SHALL start
+every executor through one versioned local contract. The contract SHALL carry the inputs,
+approved work order, a reference to the attempt, limits, an output location and a stop signal,
+and SHALL return the status of the work and its results. openBot SHALL refuse a work order
+whose digest differs from the redeemed permit. It SHALL then run the approved agent runtime
+with its instructions, limits, a stop signal and connections to the gate and key broker. A
+fixed command without an agent MAY use a plain sandbox. omniManager SHALL then make the same
+digest check before it starts the command. A plain sandbox SHALL have the same limits as the
+action executor's environment and SHALL use a setup that has passed the escape tests. Before
+each agent start, openBot SHALL verify that the actual components match the accepted choice and
+the approved configuration. A mismatch SHALL prevent that start. openBot SHALL use safeBot for
+standard agent work and dangerBot only for an approved privileged sandbox or node maintenance
+job. The gate SHALL receive an opaque attempt-scoped worker reference and verified limits. No
+sandbox or agent SHALL receive a reusable credential, lease, permit or control-service
+credential. The runtime SHALL return a finish class and outputs with digests. The worker
+profile SHALL name the approved runtime by version and digest, and a caller SHALL NOT choose
+its version. An agent or model request SHALL follow the requirement for agent, model and
+spending choices. A runtime SHALL NOT receive a lease, a permit, or a credential for omniGate,
+the approval service, the Enrollment Broker or a launcher. It SHALL NOT start work on another
+node. A runtime that cannot honor the domain overlay required by a worker class SHALL be
+refused for that class. Changing the runtime SHALL require a new qualification of the affected
+profile and SHALL NOT require new enrollment.
 
 An action executor is the component inside the sandbox that runs approved
 operations for an omniWorker. It MAY run without its original control
@@ -464,6 +470,34 @@ sent to a shared log or a vendor.
 
 - **WHEN** an action executor or the gate logs a command and a user without access to the job's evidence requests that log
 - **THEN** the request is refused and the text appears in no shared log
+
+### Requirement: Each agent has a tested adapter
+
+openBot SHALL run an agent only through an agent adapter for that agent, also when an agent
+runtime starts it. The adapter SHALL turn off the agent's own command and file tools or route
+them through the action gate. It SHALL send model calls only through the key broker and SHALL
+hold no key. An adapter SHALL NOT change the gate, the key broker or a safety limit.
+
+Each adapter SHALL be part of an openBot release and SHALL be tested with that release against
+exact versions of its agent. The evidence SHALL name the openBot release, the adapter and the
+agent version. The tests SHALL pass before the Foundry owner allows that release, so they are
+not jobs of this Foundry. openBot SHALL NOT start an agent version that the evidence does not
+name.
+
+#### Scenario: An agent version has not been tested
+
+- **WHEN** a node holds a new Claude Code version that was not tested with its adapter
+- **THEN** openBot refuses to start it, no model call and no action runs, and the attempt reports why
+
+#### Scenario: An agent keeps a tool of its own
+
+- **WHEN** an agent has a command or file tool that its adapter can neither turn off nor route through the gate
+- **THEN** the adapter fails its test and this Foundry does not allow that agent
+
+#### Scenario: An adapter for a second agent is added
+
+- **WHEN** a new openBot release adds an adapter for a second agent
+- **THEN** both agents pass the same gate under the same rules, and the evidence for the first agent stays valid only as far as the rules on a changed openBot version allow
 
 ### Requirement: Spending balance within the cap
 

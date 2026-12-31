@@ -13,11 +13,11 @@ approved every fix it led to on the same day, and the changed text was read agai
 | --- | --- |
 | Holds as first written | 31 |
 | Holds after a fix | 22 |
-| New | 18 |
-| Total | 71 |
+| New | 21 |
+| Total | 74 |
 
 The results apply to the text with this SHA-256:
-`6f276d936e7ffcc6d5bffd44eac9e81cd8cb4ac8e306fe7e1ad95c4e458a14a8`.
+`9723f3cc7238fbbf7d5fa28fdb39d37dfd30e278a2ebcad625bc4037163475ea`.
 
 After a final read of all the drafts that day, the owner approved fixes 23 to 40. The
 table below lists the ones that touch this draft. The changed text was read again.
@@ -38,6 +38,16 @@ design.
 A fresh reader then compared all the drafts again and found ten more points. The owner approved
 the fix for each on the same day. Fixes 49, 51, 52 and 58 touch this draft. The scenarios that
 they add or change were compared with the design.
+
+A second independent reader compared the drafts that day and found thirteen points. The owner
+approved fixing all of them. Fixes 59, 62, 64, 65 and 66 touch this draft. The scenarios that
+they change were compared with the design.
+
+Later that day the owner chose a [tested adapter for each
+agent](../design.md#connect-each-agent-through-an-adapter) in openBot. The rule that every agent
+runs inside openBot binds this Foundry and not every Foundry. Fixes 67 and 68 carry both. The
+three new scenarios were compared with the design. The exact wording is part of the decision to
+ratify.
 
 This is a review of the text. No test has run, and nothing here is ratified.
 
@@ -80,6 +90,13 @@ This is a review of the text. No test has run, and nothing here is ratified.
 | 51 | Do not send a refused job back because its own worker copy is free again |
 | 52 | Keep an attempt open after a refused check-out when its files could already be read |
 | 58 | Say that only the Foundry uses the runtime contract |
+| 59 | Accept a choice only while the attempt is open, so that a cancelled job leaves no worker copy signed out |
+| 62 | Say that a lost or disputed copy blocks the whole worker while it has an agent ID from openAgent |
+| 64 | Say what an installation, a job for a team and the safety limits are |
+| 65 | Name one worker copy in the temporary host record, and correct wording that earlier changes left behind |
+| 66 | Say when a worker copy is left for a job, how often a node may choose again and when a job waits |
+| 67 | List the checks that every executor for agent work must pass, and let each Foundry approve its own list |
+| 68 | Give each agent its own tested adapter, and make the adapter part of the configuration |
 
 ## Results
 
@@ -107,7 +124,7 @@ The test column names the task that will test the scenario.
 | Scenario | Design | Test | Result |
 | --- | --- | --- | --- |
 | Two attempts choose one worker copy | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 42 |
-| A node has used up its choices | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 2.13, 3.12 | New, from fix 41 |
+| A node has used up its choices | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 2.13, 3.12 | New, from fix 41, reworded by fix 66 |
 | A returned job does not go back and forth | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 41 |
 | A refused check-out frees its own copy | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | New, from fix 51 |
 | The factory refuses the check-out | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.12 | Holds after fix 41 and 52 |
@@ -121,9 +138,9 @@ The test column names the task that will test the scenario.
 | --- | --- | --- | --- |
 | Local IDs repeat or a worker copy moves | [Where a worker is](../design.md#where-a-worker-is) | 3.7 | Holds after fix 42 |
 | Atlas has copies on two nodes | [Where a worker is](../design.md#where-a-worker-is) | 2.11, 3.11 | New, from fix 42 |
-| Two nodes claim one worker copy | [Where a worker is](../design.md#where-a-worker-is) | 3.11 | Holds after fix 42 |
+| Two nodes claim one worker copy | [Where a worker is](../design.md#where-a-worker-is) | 3.11 | Holds after fix 42 and 62 |
 | Two running nodes present one check-out | [Where a worker is](../design.md#where-a-worker-is) | 3.11 | New, from fix 31, reworded by fix 42 |
-| Two workers share a node | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 2.5 | Holds after fix 10 and 41 |
+| Two workers share a node | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 2.5 | Holds after fix 10, 41 and 64 |
 | Health and enrollment disagree | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 2.5 | Holds after fix 42 |
 | The signed copy ends while the node has contact | [Keep placement and attempts in omniGate](../design.md#1-keep-placement-and-attempts-in-omnigate) | 3.2 | Holds after fix 42 |
 | A QA worker is online | [Join enrollment and health before placing work](../design.md#2-join-enrollment-and-health-before-placing-work) | 2.5 | Holds |
@@ -172,6 +189,14 @@ The test column names the task that will test the scenario.
 | The executor's protection cannot be confirmed | [Run agents inside openBot](../design.md#run-agents-inside-openbot) | 2.4, 3.2 | Holds |
 | The agent runtime looks for another way out | [Run agents inside openBot](../design.md#run-agents-inside-openbot) | 3.2 | Holds after fix 36 |
 | A command contains private text | [Run agents inside openBot](../design.md#run-agents-inside-openbot) | 3.6 | Holds |
+
+### Each agent has a tested adapter
+
+| Scenario | Design | Test | Result |
+| --- | --- | --- | --- |
+| An agent version has not been tested | [Connect each agent through an adapter](../design.md#connect-each-agent-through-an-adapter) | 2.15, 3.2 | New, from fix 68 |
+| An agent keeps a tool of its own | [Connect each agent through an adapter](../design.md#connect-each-agent-through-an-adapter) | 2.15, 3.2 | New, from fix 68 |
+| An adapter for a second agent is added | [Connect each agent through an adapter](../design.md#connect-each-agent-through-an-adapter) | 2.15, 3.2 | New, from fix 68 |
 
 ### Spending balance within the cap
 

@@ -4,7 +4,7 @@ Status: draft
 
 ## Why
 
-The Foundry's rules began in one [openXfactory draft](https://github.com/opensoft/openXfactory/blob/18ab8f48c8b555bb0631b143e1a6af88534832c7/openspec/changes/define-foundry-orchestration/proposal.md).
+The Foundry's rules began in one [openXfactory draft](https://github.com/opensoft/openXfactory/blob/6161a530b5ab395c17177df27917428bcef563b3/openspec/changes/define-foundry-orchestration/proposal.md).
 Some of them bind clients, machine owners, clearing and other products. Others matter only
 to the Foundry itself, such as how it stores a snapshot. Keeping both kinds together would
 mean a new openXfactory release for every small change here.
@@ -28,6 +28,9 @@ tested release of it.
 - **Start agents through openBot.** Every agent runs inside openBot for now, and the owner decides
   again after a trial. omniManager starts openBot for one attempt. openBot runs
   a replaceable agent runtime. Agents act only through an action gate and never hold a key.
+- **Give each agent its own adapter.** It connects the agent to openBot's gate and key broker, is
+  part of an openBot release and is tested against exact agent versions. Claude Code comes
+  first.
 - **Keep the agent and its tools apart.** Each runs in its own isolated environment.
 - **Track spending and cost.** The balance covers every attempt of a job, and cost records
   survive a change of runtime.
